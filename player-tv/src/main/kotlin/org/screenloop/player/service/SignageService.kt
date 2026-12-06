@@ -16,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.screenloop.player.R
 import org.screenloop.player.ScreenLoopApp
@@ -63,11 +62,9 @@ class SignageService : Service() {
         val nsd = NsdBroadcaster(this, app.logger)
         nsdBroadcaster = nsd
         nameObserverJob = scope.launch {
-            app.configStore.deviceName
-                .distinctUntilChanged()
-                .collect { name ->
-                    nsd.start(serviceName = name, port = ScreenLoopProtocol.DEFAULT_PORT)
-                }
+            app.configStore.deviceName.collect { name ->
+                nsd.start(serviceName = name, port = ScreenLoopProtocol.DEFAULT_PORT)
+            }
         }
     }
 
