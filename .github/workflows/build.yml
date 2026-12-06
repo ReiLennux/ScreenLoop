@@ -1,0 +1,79 @@
+name: Build ScreenLoop APKs
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Run unit tests
+        run: gradle test
+
+      - name: Build Debug APKs
+        run: gradle :player-tv:assembleDebug :controller-android:assembleDebug
+
+      - name: Build Signed Release APKs (optional)
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          HAS_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > release.keystore
+          gradle :player-tv:assembleRelease :controller-android:assembleRelease \
+            -Pandroid.injected.signing.store.file="$PWD/release.keystore" \
+            -Pandroid.injected.signing.store.password="$SIGNING_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$SIGNING_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$SIGNING_KEY_PASSWORD"
+          rm -f release.keystore
+
+      - name: Prepare APK outputs
+        run: |
+          mkdir -p dist
+          cp player-tv/build/outputs/apk/debug/player-tv-debug.apk dist/screenloop-player-tv-debug.apk
+          cp controller-android/build/outputs/apk/debug/controller-android-debug.apk dist/screenloop-controller-android-debug.apk
+          if [ -f player-tv/build/outputs/apk/release/player-tv-release.apk ]; then
+            cp player-tv/build/outputs/apk/release/player-tv-release.apk dist/screenloop-player-tv-release.apk
+          fi
+          if [ -f controller-android/build/outputs/apk/release/controller-android-release.apk ]; then
+            cp controller-android/build/outputs/apk/release/controller-android-release.apk dist/screenloop-controller-android-release.apk
+          fi
+
+      - name: Upload APK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenloop-apks
+          path: dist/*.apk
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true

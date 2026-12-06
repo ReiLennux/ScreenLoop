@@ -1,0 +1,261 @@
+package org.screenloop.player.ui
+
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.ViewGroup
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.annotation.OptIn
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import org.screenloop.player.ScreenLoopApp
+import org.screenloop.player.service.SignageService
+import org.screenloop.shared.ScreenLoopProtocol
+
+/**
+ * Fullscreen Fire TV kiosk player activity.
+ * Keeps the screen awake 24/7, hides system bars, and opens SettingsOverlay
+ * when Menu / OK / Enter is pressed on the remote.
+ */
+class MainActivity : ComponentActivity() {
+
+    private var showSettings by mutableStateOf(false)
+
+    @OptIn(UnstableApi::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        hideSystemBars()
+
+        val app = application as ScreenLoopApp
+        SignageService.start(this)
+        val player = app.playerController.start()
+        app.configStore.getOrRefreshActivePin()
+
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                val deviceName by app.configStore.deviceName.collectAsState()
+                val pinState by app.configStore.pinState.collectAsState()
+                val clients by app.configStore.pairedClients.collectAsState()
+                val playlist by app.playlistRepository.playlist.collectAsState()
+                val playerStatus by app.playerController.status.collectAsState()
+                val logs by app.logger.recentLogs.collectAsState()
+                val ipAddress = remember(showSettings, playlist.version) {
+                    QrCodeGenerator.getLocalIpv4Address()
+                }
+                val hasActiveVideos = playlist.items.any { it.enabled }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .clickable {
+                            if (!showSettings) {
+                                app.configStore.getOrRefreshActivePin()
+                                showSettings = true
+                            }
+                        },
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                )
+                                useController = false
+                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                keepScreenOn = true
+                                this.player = player
+                            }
+                        },
+                        update = { view ->
+                            if (view.player !== player) {
+                                view.player = player
+                            }
+                        },
+                    )
+
+                    if (!hasActiveVideos && !showSettings) {
+                        StandbyPairingScreen(
+                            deviceName = deviceName,
+                            ipAddress = ipAddress,
+                            pin = pinState.pin,
+                        )
+                    }
+
+                    if (showSettings) {
+                        SettingsOverlay(
+                            deviceName = deviceName,
+                            ipAddress = ipAddress,
+                            pinState = pinState,
+                            pairedClients = clients,
+                            playerStatus = playerStatus,
+                            freeSpaceBytes = app.storageManager.getFreeSpaceBytes(),
+                            totalSpaceBytes = app.storageManager.getTotalSpaceBytes(),
+                            playlistCount = playlist.items.size,
+                            logs = logs,
+                            onSaveDeviceName = { app.configStore.setDeviceName(it) },
+                            onRegeneratePin = { app.configStore.regeneratePin() },
+                            onRevokeClient = { app.configStore.revokeClient(it) },
+                            onClearLogs = { app.logger.clear() },
+                            onClose = { showSettings = false },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (!showSettings && (
+                keyCode == KeyEvent.KEYCODE_MENU ||
+                    keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    keyCode == KeyEvent.KEYCODE_ENTER
+                )
+        ) {
+            (application as ScreenLoopApp).configStore.getOrRefreshActivePin()
+            showSettings = true
+            return true
+        }
+        if (showSettings && keyCode == KeyEvent.KEYCODE_BACK) {
+            showSettings = false
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+}
+
+@Composable
+private fun StandbyPairingScreen(
+    deviceName: String,
+    ipAddress: String?,
+    pin: String,
+) {
+    val endpointUrl = ipAddress?.let {
+        ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
+    } ?: "Conecta la TV a WiFi o Ethernet"
+
+    val qrBitmap = remember(ipAddress) {
+        ipAddress?.let {
+            QrCodeGenerator.generateBitmap(
+                ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT),
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF0B1120))
+            .padding(40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            color = Color(0xFF1E293B),
+            shape = RoundedCornerShape(20.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(36.dp),
+                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (qrBitmap != null) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "QR ScreenLoop",
+                        modifier = Modifier
+                            .size(200.dp)
+                            .background(Color.White, RoundedCornerShape(12.dp))
+                            .padding(8.dp),
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = deviceName,
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "No hay videos activos. Vincula tu teléfono con ScreenLoop:",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 16.sp,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = endpointUrl,
+                        color = Color(0xFF38BDF8),
+                        fontSize = 20.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "PIN: ${pin.chunked(3).joinToString(" ")}",
+                        color = Color(0xFFFACC15),
+                        fontSize = 36.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Presiona OK o Menú en el control remoto para abrir ajustes y diagnóstico.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+    }
+}

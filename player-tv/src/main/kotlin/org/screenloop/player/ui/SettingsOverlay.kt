@@ -1,0 +1,393 @@
+package org.screenloop.player.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.screenloop.player.data.PairedClient
+import org.screenloop.player.data.PinState
+import org.screenloop.shared.PlayerStatusResponse
+import org.screenloop.shared.ScreenLoopProtocol
+
+/**
+ * D-pad navigable Settings & Diagnostics overlay for Fire TV remote control.
+ */
+@Composable
+fun SettingsOverlay(
+    deviceName: String,
+    ipAddress: String?,
+    pinState: PinState,
+    pairedClients: List<PairedClient>,
+    playerStatus: PlayerStatusResponse,
+    freeSpaceBytes: Long,
+    totalSpaceBytes: Long,
+    playlistCount: Int,
+    logs: List<String>,
+    onSaveDeviceName: (String) -> Unit,
+    onRegeneratePin: () -> Unit,
+    onRevokeClient: (String) -> Unit,
+    onClearLogs: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var editedName by remember(deviceName) { mutableStateOf(deviceName) }
+    var showDiagnostics by remember { mutableStateOf(false) }
+    val closeFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { closeFocusRequester.requestFocus() }
+    }
+
+    val endpointUrl = ipAddress?.let {
+        ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
+    } ?: "Sin red detectada (puerto ${ScreenLoopProtocol.DEFAULT_PORT})"
+
+    val qrBitmap = remember(ipAddress) {
+        ipAddress?.let {
+            QrCodeGenerator.generateBitmap(
+                ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT),
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xE60B1120))
+            .padding(28.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "ScreenLoop TV — Ajustes",
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Estado: ${if (playerStatus.isPlaying) "Reproduciendo" else "En espera"} • Videos en playlist: $playlistCount • Espacio libre: ${formatBytes(freeSpaceBytes)} / ${formatBytes(totalSpaceBytes)}",
+                        color = Color(0xFF94A3B8),
+                        fontSize = 13.sp,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TvActionButton(
+                        label = if (showDiagnostics) "Ver Dispositivos" else "Modo Diagnóstico (${logs.size})",
+                        onClick = { showDiagnostics = !showDiagnostics },
+                    )
+                    TvActionButton(
+                        label = "Cerrar (Atrás)",
+                        isPrimary = true,
+                        modifier = Modifier.focusRequester(closeFocusRequester),
+                        onClick = onClose,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                // Left Panel: Connection, QR, PIN, Device Name
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    color = Color(0xFF1E293B),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (qrBitmap != null) {
+                                Image(
+                                    bitmap = qrBitmap.asImageBitmap(),
+                                    contentDescription = "QR de conexión",
+                                    modifier = Modifier
+                                        .size(140.dp)
+                                        .background(Color.White, RoundedCornerShape(8.dp))
+                                        .padding(6.dp),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(140.dp)
+                                        .background(Color(0xFF334155), RoundedCornerShape(8.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("Sin WiFi/LAN", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Dirección local", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text(
+                                    text = endpointUrl,
+                                    color = Color(0xFF38BDF8),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text("PIN de emparejamiento", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                Text(
+                                    text = pinState.pin.chunked(3).joinToString(" "),
+                                    color = Color(0xFFFACC15),
+                                    fontSize = 32.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                                TvActionButton(
+                                    label = "Generar nuevo PIN",
+                                    onClick = onRegeneratePin,
+                                )
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Nombre de esta pantalla", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = editedName,
+                                    onValueChange = { editedName = it },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedBorderColor = Color(0xFF38BDF8),
+                                        unfocusedBorderColor = Color(0xFF475569),
+                                    ),
+                                )
+                                TvActionButton(
+                                    label = "Guardar",
+                                    onClick = { onSaveDeviceName(editedName) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Right Panel: Paired Controllers OR Diagnostic Logs
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    color = Color(0xFF1E293B),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    if (!showDiagnostics) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp),
+                        ) {
+                            Text(
+                                text = "Teléfonos vinculados (${pairedClients.size})",
+                                color = Color.White,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            if (pairedClients.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "Ningún teléfono vinculado aún.\nEscanea el QR o ingresa la IP y el PIN desde la app ScreenLoop.",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 14.sp,
+                                    )
+                                }
+                            } else {
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(pairedClients, key = { it.id }) { client ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color(0xFF0F172A), RoundedCornerShape(8.dp))
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column {
+                                                Text(client.deviceName, color = Color.White, fontWeight = FontWeight.Medium)
+                                                Text("ID: ${client.id}", color = Color(0xFF64748B), fontSize = 12.sp)
+                                            }
+                                            TvActionButton(
+                                                label = "Revocar",
+                                                onClick = { onRevokeClient(client.id) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Diagnóstico y errores",
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                TvActionButton(label = "Limpiar", onClick = onClearLogs)
+                            }
+                            if (playerStatus.lastError != null) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Último error: ${playerStatus.lastError}",
+                                    color = Color(0xFFFCA5A5),
+                                    fontSize = 12.sp,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0xFF0F172A), RoundedCornerShape(8.dp))
+                                    .padding(10.dp),
+                                reverseLayout = true,
+                            ) {
+                                items(logs.asReversed()) { line ->
+                                    Text(
+                                        text = line,
+                                        color = if (line.contains("[ERROR") || line.contains("[CRASH")) {
+                                            Color(0xFFFCA5A5)
+                                        } else {
+                                            Color(0xFFCBD5E1)
+                                        },
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvActionButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isPrimary: Boolean = false,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val borderColor = if (focused) Color(0xFFFACC15) else Color.Transparent
+
+    if (isPrimary) {
+        Button(
+            onClick = onClick,
+            modifier = modifier
+                .onFocusChanged { focused = it.isFocused }
+                .border(2.dp, borderColor, RoundedCornerShape(8.dp)),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (focused) Color(0xFF0284C7) else Color(0xFF0EA5E9),
+                contentColor = Color.White,
+            ),
+            shape = RoundedCornerShape(8.dp),
+        ) {
+            Text(label, fontWeight = FontWeight.SemiBold)
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier
+                .onFocusChanged { focused = it.isFocused }
+                .border(2.dp, borderColor, RoundedCornerShape(8.dp)),
+            border = BorderStroke(1.dp, if (focused) Color(0xFFFACC15) else Color(0xFF475569)),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = if (focused) Color(0xFF334155) else Color.Transparent,
+                contentColor = Color.White,
+            ),
+            shape = RoundedCornerShape(8.dp),
+        ) {
+            Text(label)
+        }
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0L) return "0 MB"
+    val mb = bytes / (1024.0 * 1024.0)
+    return if (mb >= 1024.0) {
+        String.format(java.util.Locale.US, "%.1f GB", mb / 1024.0)
+    } else {
+        String.format(java.util.Locale.US, "%.0f MB", mb)
+    }
+}

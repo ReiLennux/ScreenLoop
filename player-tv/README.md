@@ -1,0 +1,11 @@
+# `player-tv`
+
+Aplicación Android TV / Fire TV (`org.screenloop.player`) encargada de reproducir videos en bucle 24/7 y exponer el servidor local de gestión.
+
+## Componentes principales
+
+- [`MainActivity.kt`](src/main/kotlin/org/screenloop/player/ui/MainActivity.kt): pantalla completa inmersiva con `FLAG_KEEP_SCREEN_ON`, `PlayerView` de Media3 y pantalla de espera con QR + PIN.
+- [`SettingsOverlay.kt`](src/main/kotlin/org/screenloop/player/ui/SettingsOverlay.kt): ajustes navegables con control remoto (D-pad) para ver QR/PIN, renombrar pantalla, revocar dispositivos y revisar logs del modo diagnóstico.
+- [`PlayerController.kt`](src/main/kotlin/org/screenloop/player/playback/PlayerController.kt): controla `ExoPlayer` en `REPEAT_MODE_ALL`, salta archivos corruptos sin quedar en negro y ejecuta un watchdog anti-congelamiento.
+- [`ScreenLoopServer.kt`](src/main/kotlin/org/screenloop/player/server/ScreenLoopServer.kt): servidor HTTP embebido con Ktor CIO en el puerto `8765` con autenticación Bearer.
+- [`SignageService.kt`](src/main/kotlin/org/screenloop/player/service/SignageService.kt) y [`BootReceiver.kt`](src/main/kotlin/org/screenloop/player/service/BootReceiver.kt): servicio en primer plano 24/7 y arranque automático al encender la TV.
