@@ -41,6 +41,7 @@ class PlayerController(
     private var watchdogJob: Job? = null
     private var playlistObserverJob: Job? = null
 
+    private var inForeground: Boolean = false
     private var userPaused: Boolean = false
     private var activeItems: List<PlaylistItem> = emptyList()
     private var failedItemIds = mutableSetOf<String>()
@@ -58,7 +59,7 @@ class PlayerController(
 
         val exo = ExoPlayer.Builder(appContext).build().apply {
             repeatMode = Player.REPEAT_MODE_ALL
-            playWhenReady = true
+            playWhenReady = inForeground && !userPaused
             addListener(playerListener)
         }
         player = exo
@@ -84,21 +85,52 @@ class PlayerController(
 
     fun getPlayer(): ExoPlayer = start()
 
+    fun onForegroundChanged(foreground: Boolean) {
+        inForeground = foreground
+        val exo = player ?: return
+        if (!foreground) {
+            stallTicks = 0
+            exo.playWhenReady = false
+            exo.pause()
+            logger.info("Player", "Playback paused (UI backgrounded)")
+        } else if (!userPaused && activeItems.isNotEmpty()) {
+            exo.playWhenReady = true
+            if (exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) {
+                exo.prepare()
+            }
+            exo.play()
+            logger.info("Player", "Playback resumed (UI foreground)")
+        }
+        publishStatus()
+    }
+
     suspend fun handleAction(action: String): PlayerStatusResponse = withContext(Dispatchers.Main.immediate) {
-        val exo = start()
+        val exo = player
+        if (exo == null) {
+            when (action.lowercase()) {
+                ScreenLoopProtocol.ACTION_PLAY, ScreenLoopProtocol.ACTION_RELOAD -> userPaused = false
+                ScreenLoopProtocol.ACTION_PAUSE -> userPaused = true
+            }
+            logger.info("Player", "Remote command '$action' deferred (player UI closed)")
+            return@withContext currentStatus()
+        }
+
         when (action.lowercase()) {
             ScreenLoopProtocol.ACTION_PLAY -> {
                 userPaused = false
-                exo.playWhenReady = true
-                if (exo.playbackState == Player.STATE_IDLE && activeItems.isNotEmpty()) {
-                    exo.prepare()
+                if (inForeground) {
+                    exo.playWhenReady = true
+                    if (exo.playbackState == Player.STATE_IDLE && activeItems.isNotEmpty()) {
+                        exo.prepare()
+                    }
+                    exo.play()
                 }
-                exo.play()
                 logger.info("Player", "Remote command: play")
             }
 
             ScreenLoopProtocol.ACTION_PAUSE -> {
                 userPaused = true
+                exo.playWhenReady = false
                 exo.pause()
                 logger.info("Player", "Remote command: pause")
             }
@@ -106,7 +138,7 @@ class PlayerController(
             ScreenLoopProtocol.ACTION_NEXT -> {
                 if (exo.mediaItemCount > 0) {
                     exo.seekToNextMediaItem()
-                    if (!userPaused) exo.play()
+                    if (inForeground && !userPaused) exo.play()
                 }
                 logger.info("Player", "Remote command: next")
             }
@@ -125,11 +157,17 @@ class PlayerController(
     fun currentStatus(): PlayerStatusResponse = _status.value
 
     fun release() {
+        inForeground = false
+        stallTicks = 0
         watchdogJob?.cancel()
+        watchdogJob = null
         playlistObserverJob?.cancel()
+        playlistObserverJob = null
         player?.removeListener(playerListener)
         player?.release()
         player = null
+        activeItems = emptyList()
+        publishStatus()
         logger.info("Player", "ExoPlayer released")
     }
 
@@ -157,11 +195,12 @@ class PlayerController(
                 .build()
         }
 
+        val shouldPlay = inForeground && !userPaused
         exo.setMediaItems(mediaItems, /* resetPosition = */ true)
         exo.repeatMode = Player.REPEAT_MODE_ALL
-        exo.playWhenReady = !userPaused
+        exo.playWhenReady = shouldPlay
         exo.prepare()
-        if (!userPaused) {
+        if (shouldPlay) {
             exo.play()
         }
         stallTicks = 0
@@ -170,7 +209,7 @@ class PlayerController(
 
     private fun runWatchdogCheck() {
         val exo = player ?: return
-        if (userPaused || activeItems.isEmpty()) {
+        if (!inForeground || userPaused || activeItems.isEmpty()) {
             stallTicks = 0
             return
         }

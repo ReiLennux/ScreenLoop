@@ -57,6 +57,7 @@ import org.screenloop.shared.ScreenLoopProtocol
 class MainActivity : ComponentActivity() {
 
     private var showSettings by mutableStateOf(false)
+    private var playerView: PlayerView? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,9 +106,11 @@ class MainActivity : ComponentActivity() {
                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                                 keepScreenOn = true
                                 this.player = player
+                                playerView = this
                             }
                         },
                         update = { view ->
+                            playerView = view
                             if (view.player !== player) {
                                 view.player = player
                             }
@@ -145,9 +148,39 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        val app = application as ScreenLoopApp
+        val player = app.playerController.start()
+        playerView?.let { view ->
+            if (view.player !== player) {
+                view.player = player
+            }
+        }
+        app.playerController.onForegroundChanged(true)
+    }
+
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        (application as ScreenLoopApp).playerController.onForegroundChanged(true)
+    }
+
+    override fun onPause() {
+        (application as ScreenLoopApp).playerController.onForegroundChanged(false)
+        super.onPause()
+    }
+
+    override fun onStop() {
+        (application as ScreenLoopApp).playerController.onForegroundChanged(false)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        playerView?.player = null
+        playerView = null
+        (application as ScreenLoopApp).playerController.release()
+        super.onDestroy()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
