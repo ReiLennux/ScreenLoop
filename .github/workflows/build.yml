@@ -2,10 +2,10 @@ name: Build ScreenLoop APKs
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, develop ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, develop ]
     types: [ opened, synchronize, reopened, closed ]
   workflow_dispatch:
 

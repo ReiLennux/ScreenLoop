@@ -29,12 +29,13 @@ Fire TV (player-tv)
 
 ## Compilación sin PC (GitHub Actions)
 
-1. Los cambios nuevos se trabajan en ramas y se proponen mediante **Pull Request** hacia `main`.
-2. El workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) ejecuta `gradle test` y compila automáticamente:
+1. **`develop`** es la rama de integración: los cambios nuevos (`feat/...`, `fix/...`) entran mediante **Pull Request** hacia `develop`.
+2. **`main`** es la rama estable: solo recibe código ya probado desde `develop` mediante **Pull Request** (`develop` → `main`).
+3. El workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) ejecuta `gradle test` y compila automáticamente:
    - `screenloop-player-tv-debug.apk`
    - `screenloop-controller-android-debug.apk`
-3. En cada **Pull Request**, Actions publica una *pre-release* temporal `pr-<número>` y deja un comentario en el PR con los enlaces directos para probar ambos APK (en Fire TV con **Downloader** y en el teléfono) antes de aprobar el merge. Al cerrar el PR, la *pre-release* temporal se elimina automáticamente.
-4. Si creas un tag (por ejemplo `v0.1.0`), GitHub Actions publica ambos APK como **Release** oficial.
+4. En cada **Pull Request** (hacia `develop` o `main`), Actions publica una *pre-release* temporal `pr-<número>` y comenta los enlaces directos para probar ambos APK (en Fire TV con **Downloader** y en el teléfono) antes de aprobar el merge. Al cerrar el PR, la *pre-release* temporal se elimina automáticamente.
+5. Si creas un tag en `main` (por ejemplo `v0.1.0`), GitHub Actions publica ambos APK como **Release** oficial.
 
 ## Documentación
 
