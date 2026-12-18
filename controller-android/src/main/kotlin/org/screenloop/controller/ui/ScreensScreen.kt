@@ -368,7 +368,10 @@ private fun PairingPinDialog(
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Introduce el PIN de 6 dígitos que aparece en la Fire TV (${target.host}:${target.port}).")
+                Text(
+                    "Introduce el PIN de 6 dígitos que aparece en la Fire TV " +
+                        "(${target.host}:${target.port}). Si no lo ves, activa el modo emparejamiento en Ajustes de la TV.",
+                )
                 OutlinedTextField(
                     value = pin,
                     onValueChange = { next ->

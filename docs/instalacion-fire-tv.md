@@ -21,7 +21,9 @@ Aunque ScreenLoop mantiene `FLAG_KEEP_SCREEN_ON`, conviene evitar que Fire OS ap
 
 ## 4. Primer uso y prueba de 24 horas
 
-- Al iniciar sin videos, la TV mostrará en pantalla su **IP local**, un **código QR** y un **PIN de 6 dígitos**.
-- Abre **ScreenLoop Control** en tu teléfono, escanea el QR (o selecciona la TV detectada por mDNS) e ingresa el PIN.
+- Al iniciar sin videos, la TV muestra una pantalla neutra. El **QR** y el **PIN** permanecen ocultos.
+- Para vincular un teléfono, pulsa **OK** o **Menú** en el control remoto para abrir **Ajustes** y activa el **modo emparejamiento**.
+- Con el modo emparejamiento activo, la TV muestra su **IP local**, un **código QR** y un **PIN de 6 dígitos** que caduca en unos minutos.
+- Abre **ScreenLoop Control** en tu teléfono, escanea el QR (o selecciona la TV detectada por mDNS) e ingresa el PIN. Tras emparejar, el QR/PIN se ocultan automáticamente.
 - Sube un video MP4 (H.264 + AAC, hasta 1080p 30 fps) y verifica que reproduzca en bucle continuo.
-- Pulsa **OK** o **Menú** en el control remoto en cualquier momento para ver el PIN, renombrar la TV, revocar teléfonos o abrir el **Modo Diagnóstico** (logs en pantalla).
+- En **Ajustes** también puedes renombrar la TV, revocar teléfonos o abrir el **Modo Diagnóstico** (logs en pantalla).

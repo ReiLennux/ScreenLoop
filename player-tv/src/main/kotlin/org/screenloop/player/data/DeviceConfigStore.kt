@@ -61,6 +61,9 @@ class DeviceConfigStore(
     private val _pinState = MutableStateFlow(createNewPinState())
     val pinState: StateFlow<PinState> = _pinState.asStateFlow()
 
+    private val _pairingMode = MutableStateFlow(false)
+    val pairingMode: StateFlow<Boolean> = _pairingMode.asStateFlow()
+
     init {
         configDir.mkdirs()
         config = loadOrCreateConfig()
@@ -92,6 +95,17 @@ class DeviceConfigStore(
             }
             return current
         }
+    }
+
+    /**
+     * Pairing QR/PIN are only visible after the user enables this mode from
+     * the TV settings. A successful pairing disables it automatically.
+     */
+    fun setPairingMode(active: Boolean) {
+        if (active) {
+            getOrRefreshActivePin()
+        }
+        _pairingMode.value = active
     }
 
     fun regeneratePin(): PinState {
@@ -145,8 +159,9 @@ class DeviceConfigStore(
             config = config.copy(clients = config.clients + client)
             saveConfigLocked()
             _pairedClients.value = config.clients
-            // Rotate PIN immediately after successful pairing
+            // Rotate PIN immediately after successful pairing and hide it again.
             _pinState.value = createNewPinState()
+            _pairingMode.value = false
             return PairAttemptResult.Success(client)
         }
     }
