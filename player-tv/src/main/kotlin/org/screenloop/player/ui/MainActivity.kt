@@ -2,6 +2,7 @@ package org.screenloop.player.ui
 
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -45,6 +46,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import org.screenloop.player.R
 import org.screenloop.player.ScreenLoopApp
 import org.screenloop.player.service.SignageService
 import org.screenloop.shared.ScreenLoopProtocol
@@ -77,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 val clients by app.configStore.pairedClients.collectAsState()
                 val playlist by app.playlistRepository.playlist.collectAsState()
                 val playerStatus by app.playerController.status.collectAsState()
+                val videoSize by app.playerController.videoSize.collectAsState()
                 val logs by app.logger.recentLogs.collectAsState()
                 val ipAddress = remember(showSettings, playlist.version) {
                     QrCodeGenerator.getLocalIpv4Address()
@@ -97,12 +100,16 @@ class MainActivity : ComponentActivity() {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
-                            PlayerView(ctx).apply {
+                            // Defined in res/layout/player_view.xml with surface_type=texture_view
+                            // so the aspect-ratio transform stays in sync when switching between
+                            // portrait and landscape videos on TV.
+                            val view = LayoutInflater.from(ctx)
+                                .inflate(R.layout.player_view, null) as PlayerView
+                            view.apply {
                                 layoutParams = ViewGroup.LayoutParams(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                 )
-                                useController = false
                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                                 keepScreenOn = true
                                 this.player = player
@@ -113,6 +120,11 @@ class MainActivity : ComponentActivity() {
                             playerView = view
                             if (view.player !== player) {
                                 view.player = player
+                            }
+                            if (videoSize != null) {
+                                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                view.requestLayout()
+                                view.invalidate()
                             }
                         },
                     )
