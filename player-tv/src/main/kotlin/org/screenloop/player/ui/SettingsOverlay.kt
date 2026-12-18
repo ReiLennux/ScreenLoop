@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.screenloop.player.data.PairedClient
@@ -89,30 +91,44 @@ fun SettingsOverlay(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE60B1120))
-            .padding(28.dp),
+            .background(Color(0xE60B1120)),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        // Scale for HD, Full HD and 4K panels and keep content inside the
+        // overscan-safe area of the TV.
+        val base = minOf(maxWidth.value, maxHeight.value)
+        val scale = (base / 768f).coerceIn(0.8f, 1.35f)
+        val safePadding = (base * 0.035f).coerceIn(16f, 40f).dp
+        val qrSize = (base * 0.18f).coerceIn(110f, 180f).dp
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(safePadding),
+        ) {
             // Top bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "ScreenLoop TV — Ajustes",
                         color = Color.White,
-                        fontSize = 24.sp,
+                        fontSize = (24 * scale).sp,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "Estado: ${if (playerStatus.isPlaying) "Reproduciendo" else "En espera"} • Videos en playlist: $playlistCount • Espacio libre: ${formatBytes(freeSpaceBytes)} / ${formatBytes(totalSpaceBytes)}",
                         color = Color(0xFF94A3B8),
-                        fontSize = 13.sp,
+                        fontSize = (13 * scale).sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -161,14 +177,14 @@ fun SettingsOverlay(
                                     bitmap = qrBitmap.asImageBitmap(),
                                     contentDescription = "QR de conexión",
                                     modifier = Modifier
-                                        .size(140.dp)
+                                        .size(qrSize)
                                         .background(Color.White, RoundedCornerShape(8.dp))
-                                        .padding(6.dp),
+                                        .padding((6 * scale).dp),
                                 )
                             } else {
                                 Box(
                                     modifier = Modifier
-                                        .size(140.dp)
+                                        .size(qrSize)
                                         .background(Color(0xFF334155), RoundedCornerShape(8.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -181,16 +197,18 @@ fun SettingsOverlay(
                                 Text(
                                     text = endpointUrl,
                                     color = Color(0xFF38BDF8),
-                                    fontSize = 18.sp,
+                                    fontSize = (18 * scale).sp,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = FontFamily.Monospace,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text("PIN de emparejamiento", color = Color(0xFF94A3B8), fontSize = 12.sp)
                                 Text(
                                     text = pinState.pin.chunked(3).joinToString(" "),
                                     color = Color(0xFFFACC15),
-                                    fontSize = 32.sp,
+                                    fontSize = (32 * scale).sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = FontFamily.Monospace,
                                 )

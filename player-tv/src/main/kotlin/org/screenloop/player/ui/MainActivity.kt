@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -240,20 +241,27 @@ private fun StandbyPairingScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B1120))
-            .padding(40.dp),
+            .background(Color(0xFF0B1120)),
         contentAlignment = Alignment.Center,
     ) {
+        // Scale with the panel so HD (1366x768), Full HD and 4K all keep a
+        // scannable QR/PIN and an overscan-safe margin.
+        val base = minOf(maxWidth.value, maxHeight.value)
+        val scale = (base / 768f).coerceIn(0.8f, 1.35f)
+        val safePadding = (base * 0.05f).coerceIn(24f, 64f).dp
+        val qrSize = (base * 0.26f).coerceIn(140f, 260f).dp
+
         Surface(
+            modifier = Modifier.padding(safePadding),
             color = Color(0xFF1E293B),
             shape = RoundedCornerShape(20.dp),
         ) {
             Row(
-                modifier = Modifier.padding(36.dp),
-                horizontalArrangement = Arrangement.spacedBy(32.dp),
+                modifier = Modifier.padding((safePadding * 0.9f)),
+                horizontalArrangement = Arrangement.spacedBy((32 * scale).dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (qrBitmap != null) {
@@ -261,43 +269,43 @@ private fun StandbyPairingScreen(
                         bitmap = qrBitmap.asImageBitmap(),
                         contentDescription = "QR ScreenLoop",
                         modifier = Modifier
-                            .size(200.dp)
+                            .size(qrSize)
                             .background(Color.White, RoundedCornerShape(12.dp))
-                            .padding(8.dp),
+                            .padding((8 * scale).dp),
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy((10 * scale).dp)) {
                     Text(
                         text = deviceName,
                         color = Color.White,
-                        fontSize = 30.sp,
+                        fontSize = (30 * scale).sp,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
                         text = "No hay videos activos. Vincula tu teléfono con ScreenLoop:",
                         color = Color(0xFFCBD5E1),
-                        fontSize = 16.sp,
+                        fontSize = (16 * scale).sp,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height((4 * scale).dp))
                     Text(
                         text = endpointUrl,
                         color = Color(0xFF38BDF8),
-                        fontSize = 20.sp,
+                        fontSize = (20 * scale).sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = "PIN: ${pin.chunked(3).joinToString(" ")}",
                         color = Color(0xFFFACC15),
-                        fontSize = 36.sp,
+                        fontSize = (36 * scale).sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
                         text = "Presiona OK o Menú en el control remoto para abrir ajustes y diagnóstico.",
                         color = Color(0xFF94A3B8),
-                        fontSize = 13.sp,
+                        fontSize = (13 * scale).sp,
                     )
                 }
             }
