@@ -46,6 +46,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import org.screenloop.player.R
 import org.screenloop.player.ScreenLoopApp
 import org.screenloop.player.service.SignageService
 import org.screenloop.shared.ScreenLoopProtocol
