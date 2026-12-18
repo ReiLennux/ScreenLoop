@@ -2,6 +2,7 @@ package org.screenloop.player.ui
 
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -98,17 +99,17 @@ class MainActivity : ComponentActivity() {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
                         factory = { ctx ->
-                            PlayerView(ctx).apply {
+                            // Defined in res/layout/player_view.xml with surface_type=texture_view
+                            // so the aspect-ratio transform stays in sync when switching between
+                            // portrait and landscape videos on TV.
+                            val view = LayoutInflater.from(ctx)
+                                .inflate(R.layout.player_view, null) as PlayerView
+                            view.apply {
                                 layoutParams = ViewGroup.LayoutParams(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                 )
-                                // TextureView keeps the aspect-ratio transform in sync when
-                                // switching between portrait and landscape videos on TV.
-                                setSurfaceType(PlayerView.SURFACE_TYPE_TEXTURE_VIEW)
-                                useController = false
                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                setShutterBackgroundColor(Color.BLACK)
                                 keepScreenOn = true
                                 this.player = player
                                 playerView = this
