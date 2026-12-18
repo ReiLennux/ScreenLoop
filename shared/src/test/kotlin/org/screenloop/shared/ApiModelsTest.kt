@@ -1,6 +1,8 @@
 package org.screenloop.shared
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -20,6 +22,18 @@ class ApiModelsTest {
         val decoded = ScreenLoopJson.instance.decodeFromString(PlaylistDocument.serializer(), encoded)
 
         assertEquals(original, decoded)
+    }
+
+    @Test
+    fun `header values round-trip emoji, accents, spaces, brackets, and percent`() {
+        val name = "✨HW68 mini✨ | SMARTWATCH | ELETRÔNICOS - NATAL-RN [961591195168314].mp4"
+        val encoded = ScreenLoopProtocol.encodeHeaderValue(name)
+
+        assertTrue(encoded.all { it.code in 0x20..0x7E })
+        assertFalse(encoded.contains('✨'))
+        assertEquals(name, ScreenLoopProtocol.decodeHeaderValue(encoded))
+        assertEquals("100%.mp4", ScreenLoopProtocol.decodeHeaderValue("100%.mp4"))
+        assertEquals("Menú ñ", ScreenLoopProtocol.decodeHeaderValue("Menú ñ"))
     }
 
     @Test
