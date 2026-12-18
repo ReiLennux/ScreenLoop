@@ -1,6 +1,7 @@
 package org.screenloop.controller.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -52,6 +53,13 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.OpenDocument(),
                 ) { uri ->
                     if (uri != null) {
+                        // Keep read access across WorkManager retries and process restarts.
+                        runCatching {
+                            contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                        }
                         pendingUploadUri = uri
                     }
                 }

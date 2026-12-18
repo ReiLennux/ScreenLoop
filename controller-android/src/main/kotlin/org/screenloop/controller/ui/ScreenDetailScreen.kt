@@ -299,7 +299,7 @@ fun VideoTitlePromptDialog(
     onDismiss: () -> Unit,
     onConfirm: (Uri, String) -> Unit,
 ) {
-    var title by remember { mutableStateOf("") }
+    var title by remember(uri) { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,

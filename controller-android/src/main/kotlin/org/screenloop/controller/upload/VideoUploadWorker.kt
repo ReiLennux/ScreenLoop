@@ -3,10 +3,12 @@ package org.screenloop.controller.upload
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -48,10 +50,11 @@ class VideoUploadWorker(
         }
 
         val title = customTitle.ifBlank { fileName.substringBeforeLast('.') }
-        ensureChannel()
-        setForeground(createForegroundInfo(title, 0))
+        Log.i(TAG, "Starting upload videoId=$videoId screen=$screenId file='$fileName' size=$fileSize")
 
         return try {
+            ensureChannel()
+            setForeground(createForegroundInfo(title, 0))
             val sha256 = computeSha256(uri)
             val result = app.apiClient.uploadVideoChunked(
                 screen = screen,
@@ -73,24 +76,53 @@ class VideoUploadWorker(
                 },
             )
             if (result.completed) {
-                Result.success(workDataOf(KEY_VIDEO_ID to videoId, KEY_VIDEO_TITLE to title))
+                Log.i(TAG, "Upload completed videoId=$videoId title='$title'")
+                releaseUriPermission(uri)
+                Result.success(
+                    workDataOf(
+                        KEY_VIDEO_ID to videoId,
+                        KEY_VIDEO_TITLE to title,
+                    ),
+                )
             } else {
+                Log.w(TAG, "Upload not completed videoId=$videoId; scheduling retry")
                 Result.retry()
             }
         } catch (e: ApiException) {
+            val detail = buildString {
+                if (e.errorCode != null) append("[${e.errorCode}] ")
+                append(e.message ?: "Error del servidor")
+            }
+            Log.e(TAG, "Upload failed videoId=$videoId http=${e.httpCode} detail=$detail", e)
             if (e.httpCode in 500..599 && e.httpCode != 507 && runAttemptCount < 3) {
                 Result.retry()
             } else {
-                Result.failure(workDataOf(KEY_ERROR to (e.message ?: "Error del servidor")))
+                releaseUriPermission(uri)
+                Result.failure(workDataOf(KEY_ERROR to detail))
             }
         } catch (e: IOException) {
+            Log.e(TAG, "Upload network error videoId=$videoId", e)
             if (runAttemptCount < 3) {
                 Result.retry()
             } else {
+                releaseUriPermission(uri)
                 Result.failure(workDataOf(KEY_ERROR to (e.message ?: "Error de red")))
             }
         } catch (e: Exception) {
-            Result.failure(workDataOf(KEY_ERROR to (e.message ?: "Error inesperado")))
+            Log.e(TAG, "Upload unexpected error videoId=$videoId", e)
+            releaseUriPermission(uri)
+            Result.failure(
+                workDataOf(KEY_ERROR to (e.message ?: "Error inesperado: ${e.javaClass.simpleName}")),
+            )
+        }
+    }
+
+    private fun releaseUriPermission(uri: Uri) {
+        runCatching {
+            applicationContext.contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
         }
     }
 
@@ -182,6 +214,7 @@ class VideoUploadWorker(
         const val KEY_PROGRESS = "progress"
         const val KEY_ERROR = "error"
 
+        private const val TAG = "ScreenLoopUpload"
         private const val CHANNEL_ID = "screenloop_upload"
         private const val NOTIFICATION_ID = 2001
 
