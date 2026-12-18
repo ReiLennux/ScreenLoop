@@ -142,8 +142,12 @@ class ScreenLoopServer(
                     val totalSize = call.request.header(ScreenLoopProtocol.HEADER_TOTAL_SIZE)?.toLongOrNull()
                         ?: call.request.header(HttpHeaders.ContentLength)?.toLongOrNull()
                         ?: 0L
-                    val fileName = call.request.header(ScreenLoopProtocol.HEADER_FILE_NAME) ?: "$id.mp4"
-                    val title = call.request.header(ScreenLoopProtocol.HEADER_VIDEO_TITLE) ?: fileName
+                    val fileName = call.request.header(ScreenLoopProtocol.HEADER_FILE_NAME)
+                        ?.let { ScreenLoopProtocol.decodeHeaderValue(it) }
+                        ?: "$id.mp4"
+                    val title = call.request.header(ScreenLoopProtocol.HEADER_VIDEO_TITLE)
+                        ?.let { ScreenLoopProtocol.decodeHeaderValue(it) }
+                        ?: fileName
                     val expectedSha256 = call.request.header(ScreenLoopProtocol.HEADER_FILE_SHA256)
 
                     if (offset == 0L) {

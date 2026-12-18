@@ -153,8 +153,8 @@ class TvApiClient(
                 .put(body)
                 .header(ScreenLoopProtocol.HEADER_UPLOAD_OFFSET, offset.toString())
                 .header(ScreenLoopProtocol.HEADER_TOTAL_SIZE, totalSize.toString())
-                .header(ScreenLoopProtocol.HEADER_FILE_NAME, fileName)
-                .header(ScreenLoopProtocol.HEADER_VIDEO_TITLE, title)
+                .header(ScreenLoopProtocol.HEADER_FILE_NAME, ScreenLoopProtocol.encodeHeaderValue(fileName))
+                .header(ScreenLoopProtocol.HEADER_VIDEO_TITLE, ScreenLoopProtocol.encodeHeaderValue(title))
 
             if (isLastChunk) {
                 reqBuilder.header(ScreenLoopProtocol.HEADER_FILE_SHA256, sha256)
