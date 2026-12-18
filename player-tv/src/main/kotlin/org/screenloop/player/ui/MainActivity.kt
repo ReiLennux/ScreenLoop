@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 val clients by app.configStore.pairedClients.collectAsState()
                 val playlist by app.playlistRepository.playlist.collectAsState()
                 val playerStatus by app.playerController.status.collectAsState()
+                val videoSize by app.playerController.videoSize.collectAsState()
                 val logs by app.logger.recentLogs.collectAsState()
                 val ipAddress = remember(showSettings, playlist.version) {
                     QrCodeGenerator.getLocalIpv4Address()
@@ -102,8 +103,12 @@ class MainActivity : ComponentActivity() {
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                 )
+                                // TextureView keeps the aspect-ratio transform in sync when
+                                // switching between portrait and landscape videos on TV.
+                                setSurfaceType(PlayerView.SURFACE_TYPE_TEXTURE_VIEW)
                                 useController = false
                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                setShutterBackgroundColor(Color.BLACK)
                                 keepScreenOn = true
                                 this.player = player
                                 playerView = this
@@ -113,6 +118,11 @@ class MainActivity : ComponentActivity() {
                             playerView = view
                             if (view.player !== player) {
                                 view.player = player
+                            }
+                            if (videoSize != null) {
+                                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                view.requestLayout()
+                                view.invalidate()
                             }
                         },
                     )
