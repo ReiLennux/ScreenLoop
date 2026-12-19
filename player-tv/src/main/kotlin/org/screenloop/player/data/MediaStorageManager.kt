@@ -4,6 +4,8 @@ import android.media.MediaMetadataRetriever
 import android.os.StatFs
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import org.screenloop.shared.ScreenLoopJson
 import org.screenloop.shared.UploadStatusResponse
@@ -11,6 +13,7 @@ import org.screenloop.shared.VideoItem
 import java.io.File
 import java.io.RandomAccessFile
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 private data class VideoCatalog(
@@ -35,6 +38,7 @@ class MediaStorageManager(
     private val totalSpaceProvider: (File) -> Long = ::defaultTotalSpaceBytes,
 ) {
     private val lock = Any()
+    private val uploadLocks = ConcurrentHashMap<String, Mutex>()
     val videosDir = File(baseDir, "videos")
     private val uploadsDir = File(baseDir, "uploads")
     private val catalogFile = File(baseDir, "videos_catalog.json")
@@ -102,6 +106,21 @@ class MediaStorageManager(
             return ChunkWriteResult.Rejected(400, "INVALID_RANGE", "Invalid offset ($offset) or totalSize ($totalSize)")
         }
 
+        val uploadLock = uploadLocks.computeIfAbsent(safeId) { Mutex() }
+        return uploadLock.withLock {
+            writeChunkLocked(safeId, offset, totalSize, originalFileName, title, expectedSha256, channel)
+        }
+    }
+
+    private suspend fun writeChunkLocked(
+        safeId: String,
+        offset: Long,
+        totalSize: Long,
+        originalFileName: String,
+        title: String,
+        expectedSha256: String?,
+        channel: ByteReadChannel,
+    ): ChunkWriteResult {
         val partFile = File(uploadsDir, "$safeId.part")
         val currentLength = if (partFile.exists()) partFile.length() else 0L
         if (offset > currentLength) {
@@ -112,7 +131,7 @@ class MediaStorageManager(
             )
         }
 
-        val remainingNeeded = totalSize - currentLength
+        val remainingNeeded = (totalSize - offset).coerceAtLeast(0L)
         val freeBytes = getFreeSpaceBytes()
         // Reserve 64 MiB safety margin for logs, playlist, and OS stability
         val reserveBytes = 64L * 1024L * 1024L
@@ -126,6 +145,11 @@ class MediaStorageManager(
 
         try {
             RandomAccessFile(partFile, "rw").use { raf ->
+                // If the client retries from an earlier offset, drop any stale tail
+                // so the final file length always matches the bytes actually received.
+                if (offset < currentLength) {
+                    raf.setLength(offset)
+                }
                 raf.seek(offset)
                 val buffer = ByteArray(64 * 1024)
                 while (!channel.isClosedForRead) {
@@ -200,9 +224,13 @@ class MediaStorageManager(
             partFile.delete()
         }
 
-        val cleanTitle = title.trim().ifEmpty {
-            originalFileName.substringBeforeLast('.').ifEmpty { safeId }
-        }.take(100)
+        val fallbackTitle = originalFileName
+            .substringBeforeLast('.')
+            .ifEmpty { safeId }
+            .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        val cleanTitle = title.trim()
+            .ifEmpty { fallbackTitle }
+            .takeCodePoints(100)
 
         val item = VideoItem(
             id = safeId,
@@ -253,6 +281,25 @@ class MediaStorageManager(
 
     private fun sanitizeId(raw: String): String =
         raw.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.take(64)
+
+    /** Truncates by Unicode code points so emoji/surrogate pairs are not split. */
+    private fun String.takeCodePoints(limit: Int): String {
+        if (limit <= 0) return ""
+        val builder = StringBuilder()
+        var count = 0
+        var index = 0
+        while (index < length && count < limit) {
+            val char = this[index]
+            builder.append(char)
+            index++
+            if (Character.isHighSurrogate(char) && index < length && Character.isLowSurrogate(this[index])) {
+                builder.append(this[index])
+                index++
+            }
+            count++
+        }
+        return builder.toString()
+    }
 
     private fun computeSha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

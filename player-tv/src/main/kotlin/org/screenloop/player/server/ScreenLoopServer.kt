@@ -142,43 +142,75 @@ class ScreenLoopServer(
                     val totalSize = call.request.header(ScreenLoopProtocol.HEADER_TOTAL_SIZE)?.toLongOrNull()
                         ?: call.request.header(HttpHeaders.ContentLength)?.toLongOrNull()
                         ?: 0L
-                    val fileName = call.request.header(ScreenLoopProtocol.HEADER_FILE_NAME) ?: "$id.mp4"
-                    val title = call.request.header(ScreenLoopProtocol.HEADER_VIDEO_TITLE) ?: fileName
+                    val fileName = call.request.header(ScreenLoopProtocol.HEADER_FILE_NAME)
+                        ?.let { ScreenLoopProtocol.decodeHeaderValue(it) }
+                        ?: "$id.mp4"
+                    val title = call.request.header(ScreenLoopProtocol.HEADER_VIDEO_TITLE)
+                        ?.let { ScreenLoopProtocol.decodeHeaderValue(it) }
+                        ?: fileName
                     val expectedSha256 = call.request.header(ScreenLoopProtocol.HEADER_FILE_SHA256)
 
-                    when (
-                        val result = storageManager.writeChunk(
-                            videoId = id,
-                            offset = offset,
-                            totalSize = totalSize,
-                            originalFileName = fileName,
-                            title = title,
-                            expectedSha256 = expectedSha256,
-                            channel = call.receiveChannel(),
+                    if (offset == 0L) {
+                        logger.info(
+                            "Upload",
+                            "Iniciando subida id=$id archivo='$fileName' título='$title' total=$totalSize bytes",
                         )
-                    ) {
-                        is ChunkWriteResult.InProgress -> {
-                            call.respond(HttpStatusCode.Accepted, result.status)
-                        }
+                    }
 
-                        is ChunkWriteResult.Completed -> {
-                            val video = result.status.video
-                            if (video != null) {
-                                playlistRepository.ensureVideoInPlaylist(
-                                    videoId = video.id,
-                                    fileName = video.fileName,
-                                    title = video.title,
+                    try {
+                        when (
+                            val result = storageManager.writeChunk(
+                                videoId = id,
+                                offset = offset,
+                                totalSize = totalSize,
+                                originalFileName = fileName,
+                                title = title,
+                                expectedSha256 = expectedSha256,
+                                channel = call.receiveChannel(),
+                            )
+                        ) {
+                            is ChunkWriteResult.InProgress -> {
+                                call.respond(HttpStatusCode.Accepted, result.status)
+                            }
+
+                            is ChunkWriteResult.Completed -> {
+                                val video = result.status.video
+                                if (video != null) {
+                                    playlistRepository.ensureVideoInPlaylist(
+                                        videoId = video.id,
+                                        fileName = video.fileName,
+                                        title = video.title,
+                                    )
+                                }
+                                logger.info("Upload", "Upload completed for $id ('$title')")
+                                call.respond(HttpStatusCode.OK, result.status)
+                            }
+
+                            is ChunkWriteResult.Rejected -> {
+                                logger.warn(
+                                    "Upload",
+                                    "Upload rejected for $id ('$title') at offset=$offset total=$totalSize: " +
+                                        "HTTP ${result.httpStatus} ${result.code}: ${result.message}",
+                                )
+                                call.respond(
+                                    HttpStatusCode.fromValue(result.httpStatus),
+                                    ApiErrorResponse(error = result.message, code = result.code),
                                 )
                             }
-                            call.respond(HttpStatusCode.OK, result.status)
                         }
-
-                        is ChunkWriteResult.Rejected -> {
-                            call.respond(
-                                HttpStatusCode.fromValue(result.httpStatus),
-                                ApiErrorResponse(error = result.message, code = result.code),
-                            )
-                        }
+                    } catch (e: Exception) {
+                        logger.error(
+                            "Upload",
+                            "Upload failed for $id ('$title') at offset=$offset total=$totalSize",
+                            e,
+                        )
+                        call.respond(
+                            HttpStatusCode.InternalServerError,
+                            ApiErrorResponse(
+                                error = e.message ?: "Error interno al recibir el video",
+                                code = "UPLOAD_ERROR",
+                            ),
+                        )
                     }
                 }
 

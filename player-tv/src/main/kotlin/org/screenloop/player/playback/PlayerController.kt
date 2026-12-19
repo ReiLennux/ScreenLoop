@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,9 @@ class PlayerController(
 
     private val _status = MutableStateFlow(PlayerStatusResponse(isPlaying = false))
     val status: StateFlow<PlayerStatusResponse> = _status.asStateFlow()
+
+    private val _videoSize = MutableStateFlow<VideoSize?>(null)
+    val videoSize: StateFlow<VideoSize?> = _videoSize.asStateFlow()
 
     fun start(): ExoPlayer {
         val existing = player
@@ -167,6 +171,7 @@ class PlayerController(
         player?.release()
         player = null
         activeItems = emptyList()
+        _videoSize.value = null
         publishStatus()
         logger.info("Player", "ExoPlayer released")
     }
@@ -273,6 +278,15 @@ class PlayerController(
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             publishStatus()
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            _videoSize.value = videoSize
+            logger.info(
+                "Player",
+                "Video size changed: ${videoSize.width}x${videoSize.height} " +
+                    "(ratio=${videoSize.width * videoSize.pixelWidthHeightRatio}/${videoSize.height})",
+            )
         }
 
         override fun onPlayerError(error: PlaybackException) {

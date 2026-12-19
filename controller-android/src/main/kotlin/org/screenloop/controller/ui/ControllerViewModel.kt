@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -24,6 +23,7 @@ import org.screenloop.shared.DeviceInfoResponse
 import org.screenloop.shared.PlayerStatusResponse
 import org.screenloop.shared.PlaylistItem
 import org.screenloop.shared.ScreenLoopProtocol
+import java.util.UUID
 
 data class PairTarget(
     val host: String,
@@ -77,6 +77,10 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
     val uploadState: StateFlow<UploadProgressUi?> = _uploadState.asStateFlow()
 
     private var uploadObserverJob: Job? = null
+    private val latestUploadWorkIds = mutableMapOf<String, UUID>()
+    private val uploadTitles = mutableMapOf<UUID, String>()
+    private var lastHandledWorkId: UUID? = null
+    private var lastHandledWorkState: WorkInfo.State? = null
 
     fun startDiscovery() = app.nsdDiscoveryManager.startDiscovery()
 
@@ -222,16 +226,33 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
     fun enqueueVideoUpload(uri: Uri, title: String) {
         val screen = _detailState.value?.screen ?: return
         val tag = uploadTag(screen.deviceId)
+        val videoId = UUID.randomUUID().toString().replace("-", "").take(12)
+        val cleanTitle = title.trim().ifBlank { "Video" }
         val request = OneTimeWorkRequestBuilder<VideoUploadWorker>()
-            .setInputData(VideoUploadWorker.buildInputData(screen.deviceId, uri, title))
+            .setInputData(
+                VideoUploadWorker.buildInputData(
+                    screenId = screen.deviceId,
+                    videoUri = uri,
+                    title = title,
+                    videoId = videoId,
+                ),
+            )
             .addTag(tag)
             .build()
 
-        workManager.enqueueUniqueWork(
-            "upload_${screen.deviceId}",
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
-            request,
+        latestUploadWorkIds[screen.deviceId] = request.id
+        uploadTitles[request.id] = cleanTitle
+        lastHandledWorkId = null
+        lastHandledWorkState = null
+        _uploadState.value = UploadProgressUi(
+            title = cleanTitle,
+            percent = 0,
+            isRunning = true,
         )
+
+        // Each upload is its own work item; a previous finished upload must never
+        // block or replace the next one.
+        workManager.enqueue(request)
     }
 
     private fun pushPlaylistUpdate(items: List<PlaylistItem>) {
@@ -254,33 +275,70 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         uploadObserverJob?.cancel()
         uploadObserverJob = viewModelScope.launch {
             workManager.getWorkInfosByTagFlow(uploadTag(deviceId)).collect { infos ->
-                val active = infos.lastOrNull {
-                    it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
-                }
-                if (active != null) {
-                    val pct = active.progress.getInt(VideoUploadWorker.KEY_PROGRESS, 0)
-                    val title = active.progress.getString(VideoUploadWorker.KEY_VIDEO_TITLE) ?: "Video"
-                    _uploadState.value = UploadProgressUi(title = title, percent = pct, isRunning = true)
+                if (infos.isEmpty()) return@collect
+                val trackedId = latestUploadWorkIds[deviceId]
+                val latest = if (trackedId != null) {
+                    // Ignore emissions from older work until the new request is persisted.
+                    infos.firstOrNull { it.id == trackedId } ?: return@collect
                 } else {
-                    val latest = infos.lastOrNull()
-                    when (latest?.state) {
-                        WorkInfo.State.SUCCEEDED -> {
-                            val wasRunning = _uploadState.value?.isRunning == true
-                            _uploadState.value = null
-                            if (wasRunning) refreshDetail()
-                        }
+                    infos.firstOrNull {
+                        it.state == WorkInfo.State.RUNNING ||
+                            it.state == WorkInfo.State.ENQUEUED ||
+                            it.state == WorkInfo.State.BLOCKED
+                    } ?: infos.lastOrNull() ?: return@collect
+                }
 
-                        WorkInfo.State.FAILED -> {
-                            val err = latest.outputData.getString(VideoUploadWorker.KEY_ERROR) ?: "Error al subir"
+                val work = latest
+                when (work.state) {
+                    WorkInfo.State.RUNNING,
+                    WorkInfo.State.ENQUEUED,
+                    WorkInfo.State.BLOCKED -> {
+                        val pct = work.progress.getInt(VideoUploadWorker.KEY_PROGRESS, 0)
+                        val title = work.progress.getString(VideoUploadWorker.KEY_VIDEO_TITLE)
+                            ?: uploadTitles[work.id]
+                            ?: "Video"
+                        _uploadState.value = UploadProgressUi(
+                            title = title,
+                            percent = pct,
+                            isRunning = true,
+                        )
+                    }
+
+                    WorkInfo.State.SUCCEEDED -> {
+                        _uploadState.value = null
+                        if (lastHandledWorkId != work.id || lastHandledWorkState != work.state) {
+                            lastHandledWorkId = work.id
+                            lastHandledWorkState = work.state
+                            refreshDetail()
+                        }
+                    }
+
+                    WorkInfo.State.FAILED -> {
+                        if (lastHandledWorkId != work.id || lastHandledWorkState != work.state) {
+                            lastHandledWorkId = work.id
+                            lastHandledWorkState = work.state
+                            val err = work.outputData.getString(VideoUploadWorker.KEY_ERROR)
+                                ?: "Error al subir"
                             _uploadState.value = UploadProgressUi(
-                                title = "Subida fallida",
+                                title = uploadTitles[work.id] ?: "Subida fallida",
                                 percent = 0,
                                 isRunning = false,
-                                error = err,
+                                error = "No se pudo subir el video: $err",
                             )
                         }
+                    }
 
-                        else -> _uploadState.value = null
+                    WorkInfo.State.CANCELLED -> {
+                        if (lastHandledWorkId != work.id || lastHandledWorkState != work.state) {
+                            lastHandledWorkId = work.id
+                            lastHandledWorkState = work.state
+                            _uploadState.value = UploadProgressUi(
+                                title = uploadTitles[work.id] ?: "Subida cancelada",
+                                percent = 0,
+                                isRunning = false,
+                                error = "La subida fue cancelada",
+                            )
+                        }
                     }
                 }
             }

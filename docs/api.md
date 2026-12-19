@@ -46,8 +46,8 @@ Sube un fragmento en streaming escribiendo directo a `uploads/{id}.part`.
 Cabeceras:
 - `X-Upload-Offset`: byte inicial del fragmento (`0` para iniciar).
 - `X-Total-Size`: tamaño total del archivo en bytes.
-- `X-File-Name`: nombre original (ej. `promo.mp4`).
-- `X-Video-Title`: título legible para la playlist.
+- `X-File-Name`: nombre original (ej. `promo.mp4`), codificado en UTF-8 con porcentaje (`%HH`) para soportar emojis, acentos y espacios.
+- `X-Video-Title`: título legible para la playlist, con el mismo codificado UTF-8 por porcentaje.
 - `X-File-Sha256`: hash SHA-256 esperado (validado al completar `receivedBytes == totalBytes`).
 
 Al completarse el archivo, la TV verifica el SHA-256, comprueba reproducibilidad con `MediaMetadataRetriever`, mueve el archivo a `videos/` y lo agrega automáticamente a `playlist.json`.

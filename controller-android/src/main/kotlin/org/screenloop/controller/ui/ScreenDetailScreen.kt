@@ -2,17 +2,23 @@ package org.screenloop.controller.ui
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -48,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.screenloop.shared.PlaylistItem
 import org.screenloop.shared.ScreenLoopProtocol
@@ -71,7 +78,13 @@ fun ScreenDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(state.screen.name) },
+                title = {
+                    Text(
+                        text = state.screen.name,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -92,190 +105,84 @@ fun ScreenDetailScreen(
             )
         },
     ) { padding ->
-        LazyColumn(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (state.isLoading) {
-                item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
-            }
-
-            if (state.error != null) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
+            // Wide layouts (tablets, foldables, landscape phones) show the player
+            // controls and the playlist side by side; narrow phones stack them.
+            val isWide = maxWidth >= 600.dp
+            if (isWide) {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .imePadding(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 16.dp,
+                            end = 6.dp,
+                            bottom = 96.dp,
                         ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            text = state.error,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(14.dp),
-                        )
+                        addControlItems(state, uploadState, onPlayerAction)
                     }
-                }
-            }
-
-            if (uploadState != null) {
-                item {
-                    Card {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = if (uploadState.isRunning) {
-                                    "Subiendo: ${uploadState.title} (${uploadState.percent}%)"
-                                } else {
-                                    uploadState.error ?: uploadState.title
-                                },
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (uploadState.isRunning) {
-                                LinearProgressIndicator(
-                                    progress = { uploadState.percent / 100f },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Device info & remote control card
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .imePadding(),
+                        contentPadding = PaddingValues(
+                            start = 6.dp,
+                            top = 16.dp,
+                            end = 16.dp,
+                            bottom = 96.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val info = state.info
-                        val status = state.playerStatus
-                        Text(
-                            text = "${state.screen.host}:${state.screen.port}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (info != null) {
-                            Text(
-                                text = "Espacio libre: ${formatBytes(info.freeSpaceBytes)} / ${formatBytes(info.totalSpaceBytes)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        if (status != null) {
-                            val nowPlaying = status.currentTitle ?: "Sin reproducción activa"
-                            Text(
-                                text = "${if (status.isPlaying) "Reproduciendo" else "Pausado"}: $nowPlaying",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            OutlinedButton(
-                                onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PLAY) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
-                            }
-                            OutlinedButton(
-                                onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PAUSE) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Default.Pause, contentDescription = "Pausar")
-                            }
-                            OutlinedButton(
-                                onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_NEXT) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Default.SkipNext, contentDescription = "Siguiente")
-                            }
-                            OutlinedButton(
-                                onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Recargar")
-                            }
-                        }
+                        addPlaylistItems(state, onToggleItem, onMoveItem) { pendingDelete = it }
                     }
-                }
-            }
-
-            item {
-                Text(
-                    text = "Playlist (${state.playlistItems.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
-            if (state.playlistItems.isEmpty()) {
-                item {
-                    Text(
-                        text = "La playlist está vacía. Pulsa 'Subir video' para enviar un MP4 a la Fire TV.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             } else {
-                itemsIndexed(state.playlistItems, key = { _, item -> item.id }) { index, item ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.title, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    item.file,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            IconButton(
-                                enabled = index > 0,
-                                onClick = { onMoveItem(index, -1) },
-                            ) {
-                                Icon(Icons.Default.ArrowUpward, contentDescription = "Subir")
-                            }
-                            IconButton(
-                                enabled = index < state.playlistItems.lastIndex,
-                                onClick = { onMoveItem(index, 1) },
-                            ) {
-                                Icon(Icons.Default.ArrowDownward, contentDescription = "Bajar")
-                            }
-                            Switch(
-                                checked = item.enabled,
-                                onCheckedChange = { onToggleItem(item.id) },
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            IconButton(onClick = { pendingDelete = item }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Borrar video")
-                            }
-                        }
-                    }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .imePadding(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 16.dp,
+                        end = 16.dp,
+                        bottom = 96.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    addControlItems(state, uploadState, onPlayerAction)
+                    addPlaylistItems(state, onToggleItem, onMoveItem) { pendingDelete = it }
                 }
             }
-
-            item { Spacer(Modifier.height(72.dp)) }
         }
     }
 
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
+            modifier = Modifier.imePadding(),
             title = { Text("Eliminar video") },
-            text = { Text("¿Borrar '${target.title}' de la Fire TV?") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .imePadding(),
+                ) {
+                    Text("¿Borrar '${target.title}' de la Fire TV?")
+                }
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -293,19 +200,220 @@ fun ScreenDetailScreen(
     }
 }
 
+private fun LazyListScope.addControlItems(
+    state: ScreenDetailUiState,
+    uploadState: UploadProgressUi?,
+    onPlayerAction: (String) -> Unit,
+) {
+    if (state.isLoading) {
+        item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+    }
+
+    if (state.error != null) {
+        item {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                ),
+            ) {
+                Text(
+                    text = state.error,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(14.dp),
+                )
+            }
+        }
+    }
+
+    if (uploadState != null) {
+        item {
+            Card {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = if (uploadState.isRunning) {
+                            "Subiendo: ${uploadState.title} (${uploadState.percent}%)"
+                        } else {
+                            uploadState.error ?: uploadState.title
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (uploadState.isRunning) {
+                        LinearProgressIndicator(
+                            progress = { uploadState.percent / 100f },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    item {
+        DeviceControlCard(state, onPlayerAction)
+    }
+}
+
+private fun LazyListScope.addPlaylistItems(
+    state: ScreenDetailUiState,
+    onToggleItem: (String) -> Unit,
+    onMoveItem: (index: Int, delta: Int) -> Unit,
+    onRequestDelete: (PlaylistItem) -> Unit,
+) {
+    item {
+        Text(
+            text = "Playlist (${state.playlistItems.size})",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+
+    if (state.playlistItems.isEmpty()) {
+        item {
+            Text(
+                text = "La playlist está vacía. Pulsa 'Subir video' para enviar un MP4 a la Fire TV.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    } else {
+        itemsIndexed(state.playlistItems, key = { _, item -> item.id }) { index, item ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            item.title,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            item.file,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(
+                        enabled = index > 0,
+                        onClick = { onMoveItem(index, -1) },
+                    ) {
+                        Icon(Icons.Default.ArrowUpward, contentDescription = "Subir")
+                    }
+                    IconButton(
+                        enabled = index < state.playlistItems.lastIndex,
+                        onClick = { onMoveItem(index, 1) },
+                    ) {
+                        Icon(Icons.Default.ArrowDownward, contentDescription = "Bajar")
+                    }
+                    Switch(
+                        checked = item.enabled,
+                        onCheckedChange = { onToggleItem(item.id) },
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    IconButton(onClick = { onRequestDelete(item) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Borrar video")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceControlCard(
+    state: ScreenDetailUiState,
+    onPlayerAction: (String) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val info = state.info
+            val status = state.playerStatus
+            Text(
+                text = "${state.screen.host}:${state.screen.port}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (info != null) {
+                Text(
+                    text = "Espacio libre: ${formatBytes(info.freeSpaceBytes)} / ${formatBytes(info.totalSpaceBytes)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (status != null) {
+                val nowPlaying = status.currentTitle ?: "Sin reproducción activa"
+                Text(
+                    text = "${if (status.isPlaying) "Reproduciendo" else "Pausado"}: $nowPlaying",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PLAY) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
+                }
+                OutlinedButton(
+                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PAUSE) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Default.Pause, contentDescription = "Pausar")
+                }
+                OutlinedButton(
+                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_NEXT) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Default.SkipNext, contentDescription = "Siguiente")
+                }
+                OutlinedButton(
+                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Recargar")
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun VideoTitlePromptDialog(
     uri: Uri,
     onDismiss: () -> Unit,
     onConfirm: (Uri, String) -> Unit,
 ) {
-    var title by remember { mutableStateOf("") }
+    var title by remember(uri) { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.imePadding(),
         title = { Text("Enviar video a la TV") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text("Puedes poner un título para identificar este video en la playlist (opcional).")
                 OutlinedTextField(
                     value = title,

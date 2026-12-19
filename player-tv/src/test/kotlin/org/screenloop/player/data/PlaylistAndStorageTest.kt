@@ -22,6 +22,11 @@ class PlaylistAndStorageTest {
         val store = DeviceConfigStore(tempFolder.newFolder("cfg"), clock = { now })
         val pin = store.getOrRefreshActivePin().pin
 
+        // Pairing QR/PIN are hidden until the mode is enabled from settings
+        assertFalse(store.pairingMode.value)
+        store.setPairingMode(true)
+        assertTrue(store.pairingMode.value)
+
         // Wrong pin attempt
         val bad = store.attemptPair("000000", "Test Phone")
         assertTrue(bad is PairAttemptResult.InvalidPin)
@@ -31,6 +36,7 @@ class PlaylistAndStorageTest {
         assertTrue(ok is PairAttemptResult.Success)
         val client = (ok as PairAttemptResult.Success).client
         assertTrue(store.isValidToken(client.token))
+        assertFalse(store.pairingMode.value)
 
         // Revoking removes token access
         store.revokeClient(client.id)
@@ -80,5 +86,76 @@ class PlaylistAndStorageTest {
         assertEquals(1, videos.size)
         assertEquals("Promo", videos.first().title)
         assertEquals(sha, videos.first().sha256)
+    }
+
+    @Test
+    fun `media storage accepts a second video after the first one completes`() = runBlocking {
+        val root = tempFolder.newFolder("media-second")
+        val logger = AppLogger(File(root, "logs"))
+        val storage = MediaStorageManager(
+            baseDir = root,
+            logger = logger,
+            validator = { 12_000L },
+            freeSpaceProvider = { 1024L * 1024L * 1024L },
+        )
+
+        suspend fun upload(id: String, content: ByteArray, title: String) = storage.writeChunk(
+            videoId = id,
+            offset = 0L,
+            totalSize = content.size.toLong(),
+            originalFileName = "$id.mp4",
+            title = title,
+            expectedSha256 = MessageDigest.getInstance("SHA-256")
+                .digest(content)
+                .joinToString("") { "%02x".format(it) },
+            channel = ByteReadChannel(content),
+        )
+
+        val first = ByteArray(512) { 1 }
+        val second = ByteArray(1024) { 2 }
+
+        assertTrue(upload("vid1", first, "Primero") is ChunkWriteResult.Completed)
+        assertTrue(upload("vid2", second, "Segundo") is ChunkWriteResult.Completed)
+
+        val videos = storage.listVideos()
+        assertEquals(2, videos.size)
+        assertEquals(setOf("Primero", "Segundo"), videos.map { it.title }.toSet())
+    }
+
+    @Test
+    fun `retrying from an earlier offset truncates stale bytes`() = runBlocking {
+        val root = tempFolder.newFolder("media-retry")
+        val logger = AppLogger(File(root, "logs"))
+        val storage = MediaStorageManager(
+            baseDir = root,
+            logger = logger,
+            validator = { 12_000L },
+            freeSpaceProvider = { 1024L * 1024L * 1024L },
+        )
+
+        val payload = ByteArray(1024) { (it % 127).toByte() }
+        val firstChunk = storage.writeChunk(
+            videoId = "retry",
+            offset = 0L,
+            totalSize = payload.size.toLong(),
+            originalFileName = "retry.mp4",
+            title = "Retry",
+            expectedSha256 = null,
+            channel = ByteReadChannel(payload.copyOfRange(0, 768)),
+        )
+        assertTrue(firstChunk is ChunkWriteResult.InProgress)
+        assertEquals(768L, storage.getUploadStatus("retry").receivedBytes)
+
+        val retried = storage.writeChunk(
+            videoId = "retry",
+            offset = 0L,
+            totalSize = payload.size.toLong(),
+            originalFileName = "retry.mp4",
+            title = "Retry",
+            expectedSha256 = null,
+            channel = ByteReadChannel(payload.copyOfRange(0, 512)),
+        )
+        assertTrue(retried is ChunkWriteResult.InProgress)
+        assertEquals(512L, storage.getUploadStatus("retry").receivedBytes)
     }
 }

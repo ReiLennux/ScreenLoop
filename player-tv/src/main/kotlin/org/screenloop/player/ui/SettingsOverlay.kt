@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,8 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.screenloop.player.data.PairedClient
 import org.screenloop.player.data.PinState
 import org.screenloop.shared.PlayerStatusResponse
@@ -63,6 +66,8 @@ fun SettingsOverlay(
     totalSpaceBytes: Long,
     playlistCount: Int,
     logs: List<String>,
+    pairingMode: Boolean,
+    onTogglePairingMode: (Boolean) -> Unit,
     onSaveDeviceName: (String) -> Unit,
     onRegeneratePin: () -> Unit,
     onRevokeClient: (String) -> Unit,
@@ -71,48 +76,75 @@ fun SettingsOverlay(
 ) {
     var editedName by remember(deviceName) { mutableStateOf(deviceName) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var pinSecondsLeft by remember(pinState.expiresAtEpochMs) { mutableStateOf(0L) }
     val closeFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         runCatching { closeFocusRequester.requestFocus() }
     }
 
+    LaunchedEffect(pinState.expiresAtEpochMs) {
+        while (true) {
+            pinSecondsLeft = ((pinState.expiresAtEpochMs - System.currentTimeMillis()) / 1000L)
+                .coerceAtLeast(0L)
+            delay(1000L)
+        }
+    }
+
     val endpointUrl = ipAddress?.let {
         ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
     } ?: "Sin red detectada (puerto ${ScreenLoopProtocol.DEFAULT_PORT})"
 
-    val qrBitmap = remember(ipAddress) {
-        ipAddress?.let {
-            QrCodeGenerator.generateBitmap(
-                ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT),
-            )
+    val qrBitmap = remember(ipAddress, pairingMode) {
+        if (pairingMode) {
+            ipAddress?.let {
+                QrCodeGenerator.generateBitmap(
+                    ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT),
+                )
+            }
+        } else {
+            null
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE60B1120))
-            .padding(28.dp),
+            .background(Color(0xE60B1120)),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        // Scale for HD, Full HD and 4K panels and keep content inside the
+        // overscan-safe area of the TV.
+        val base = minOf(maxWidth.value, maxHeight.value)
+        val scale = (base / 768f).coerceIn(0.8f, 1.35f)
+        val safePadding = (base * 0.035f).coerceIn(16f, 40f).dp
+        val qrSize = (base * 0.18f).coerceIn(110f, 180f).dp
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(safePadding),
+        ) {
             // Top bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "ScreenLoop TV — Ajustes",
                         color = Color.White,
-                        fontSize = 24.sp,
+                        fontSize = (24 * scale).sp,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "Estado: ${if (playerStatus.isPlaying) "Reproduciendo" else "En espera"} • Videos en playlist: $playlistCount • Espacio libre: ${formatBytes(freeSpaceBytes)} / ${formatBytes(totalSpaceBytes)}",
                         color = Color(0xFF94A3B8),
-                        fontSize = 13.sp,
+                        fontSize = (13 * scale).sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -151,52 +183,94 @@ fun SettingsOverlay(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (qrBitmap != null) {
-                                Image(
-                                    bitmap = qrBitmap.asImageBitmap(),
-                                    contentDescription = "QR de conexión",
-                                    modifier = Modifier
-                                        .size(140.dp)
-                                        .background(Color.White, RoundedCornerShape(8.dp))
-                                        .padding(6.dp),
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(140.dp)
-                                        .background(Color(0xFF334155), RoundedCornerShape(8.dp)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text("Sin WiFi/LAN", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                        if (pairingMode) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (qrBitmap != null) {
+                                    Image(
+                                        bitmap = qrBitmap.asImageBitmap(),
+                                        contentDescription = "QR de conexión",
+                                        modifier = Modifier
+                                            .size(qrSize)
+                                            .background(Color.White, RoundedCornerShape(8.dp))
+                                            .padding((6 * scale).dp),
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(qrSize)
+                                            .background(Color(0xFF334155), RoundedCornerShape(8.dp)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text("Sin WiFi/LAN", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                                    }
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Dirección local", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                    Text(
+                                        text = endpointUrl,
+                                        color = Color(0xFF38BDF8),
+                                        fontSize = (18 * scale).sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text("PIN de emparejamiento", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                    Text(
+                                        text = pinState.pin.chunked(3).joinToString(" "),
+                                        color = Color(0xFFFACC15),
+                                        fontSize = (32 * scale).sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                    Text(
+                                        text = "Caduca en %02d:%02d".format(pinSecondsLeft / 60, pinSecondsLeft % 60),
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 12.sp,
+                                    )
+                                    Text(
+                                        text = "Intentos restantes: ${pinState.remainingAttempts}",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 12.sp,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        TvActionButton(
+                                            label = "Generar nuevo PIN",
+                                            onClick = onRegeneratePin,
+                                        )
+                                        TvActionButton(
+                                            label = "Ocultar QR/PIN",
+                                            onClick = { onTogglePairingMode(false) },
+                                        )
+                                    }
                                 }
                             }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Dirección local", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
                                 Text(
-                                    text = endpointUrl,
-                                    color = Color(0xFF38BDF8),
-                                    fontSize = 18.sp,
+                                    text = "Modo emparejamiento desactivado",
+                                    color = Color.White,
+                                    fontSize = (18 * scale).sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontFamily = FontFamily.Monospace,
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("PIN de emparejamiento", color = Color(0xFF94A3B8), fontSize = 12.sp)
                                 Text(
-                                    text = pinState.pin.chunked(3).joinToString(" "),
-                                    color = Color(0xFFFACC15),
-                                    fontSize = 32.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFamily = FontFamily.Monospace,
+                                    text = "El QR y el PIN permanecen ocultos. Activa el modo emparejamiento cuando quieras vincular un teléfono.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 14.sp,
                                 )
                                 TvActionButton(
-                                    label = "Generar nuevo PIN",
-                                    onClick = onRegeneratePin,
+                                    label = "Activar emparejamiento",
+                                    isPrimary = true,
+                                    onClick = { onTogglePairingMode(true) },
                                 )
                             }
                         }

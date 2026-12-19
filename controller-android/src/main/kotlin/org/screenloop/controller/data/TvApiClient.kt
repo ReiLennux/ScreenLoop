@@ -25,7 +25,11 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
-class ApiException(val httpCode: Int, message: String) : IOException(message)
+class ApiException(
+    val httpCode: Int,
+    message: String,
+    val errorCode: String? = null,
+) : IOException(message)
 
 /**
  * OkHttp client communicating with a Fire TV ScreenLoopServer over LAN.
@@ -116,11 +120,9 @@ class TvApiClient(
         openStreamAtOffset: (Long) -> InputStream,
         onProgress: (sentBytes: Long, totalBytes: Long) -> Unit,
     ): UploadStatusResponse = withContext(Dispatchers.IO) {
-        var offset = runCatching {
-            val status = getUploadStatus(screen, videoId)
-            if (status.completed) return@withContext status
-            status.receivedBytes.coerceIn(0L, totalSize)
-        }.getOrDefault(0L)
+        val initialStatus = getUploadStatus(screen, videoId)
+        if (initialStatus.completed) return@withContext initialStatus
+        var offset = initialStatus.receivedBytes.coerceIn(0L, totalSize)
 
         onProgress(offset, totalSize)
 
@@ -151,8 +153,8 @@ class TvApiClient(
                 .put(body)
                 .header(ScreenLoopProtocol.HEADER_UPLOAD_OFFSET, offset.toString())
                 .header(ScreenLoopProtocol.HEADER_TOTAL_SIZE, totalSize.toString())
-                .header(ScreenLoopProtocol.HEADER_FILE_NAME, fileName)
-                .header(ScreenLoopProtocol.HEADER_VIDEO_TITLE, title)
+                .header(ScreenLoopProtocol.HEADER_FILE_NAME, ScreenLoopProtocol.encodeHeaderValue(fileName))
+                .header(ScreenLoopProtocol.HEADER_VIDEO_TITLE, ScreenLoopProtocol.encodeHeaderValue(title))
 
             if (isLastChunk) {
                 reqBuilder.header(ScreenLoopProtocol.HEADER_FILE_SHA256, sha256)
@@ -160,7 +162,13 @@ class TvApiClient(
 
             val status = executeJson(reqBuilder.build(), UploadStatusResponse.serializer())
             lastResponse = status
-            offset = if (status.completed) totalSize else status.receivedBytes
+            val nextOffset = if (status.completed) totalSize else status.receivedBytes
+            if (!status.completed && nextOffset <= offset) {
+                throw IOException(
+                    "El servidor no confirmó progreso en la subida (offset=$offset, recibido=${status.receivedBytes})",
+                )
+            }
+            offset = nextOffset
             onProgress(offset, totalSize)
         }
 
@@ -189,6 +197,6 @@ class TvApiClient(
             ScreenLoopJson.instance.decodeFromString(ApiErrorResponse.serializer(), rawBody)
         }.getOrNull()
         val message = parsed?.error ?: rawBody.ifBlank { "HTTP $code" }
-        return ApiException(code, message)
+        return ApiException(code, message, parsed?.code)
     }
 }

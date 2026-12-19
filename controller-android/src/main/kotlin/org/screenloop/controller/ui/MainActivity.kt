@@ -1,6 +1,7 @@
 package org.screenloop.controller.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -9,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
@@ -17,10 +19,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 
 class MainActivity : ComponentActivity() {
 
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
 
         setContent {
@@ -42,22 +44,38 @@ class MainActivity : ComponentActivity() {
                 val uploadState by viewModel.uploadState.collectAsState()
 
                 var pendingUploadUri by remember { mutableStateOf<Uri?>(null) }
-
-                val qrLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-                    val raw = result.contents ?: return@rememberLauncherForActivityResult
-                    viewModel.openPairFromAddressInput(raw)
-                }
+                var showQrScanner by rememberSaveable { mutableStateOf(false) }
+                var showManualEntry by remember { mutableStateOf(false) }
 
                 val videoPickerLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument(),
                 ) { uri ->
                     if (uri != null) {
+                        // Keep read access across WorkManager retries and process restarts.
+                        runCatching {
+                            contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                        }
                         pendingUploadUri = uri
                     }
                 }
 
                 val activeDetail = detailState
-                if (activeDetail != null) {
+                if (showQrScanner) {
+                    QrScannerScreen(
+                        onBack = { showQrScanner = false },
+                        onManualEntry = {
+                            showQrScanner = false
+                            showManualEntry = true
+                        },
+                        onScanResult = { raw ->
+                            showQrScanner = false
+                            viewModel.openPairFromAddressInput(raw)
+                        },
+                    )
+                } else if (activeDetail != null) {
                     BackHandler { viewModel.closeDetail() }
                     ScreenDetailScreen(
                         state = activeDetail,
@@ -79,21 +97,26 @@ class MainActivity : ComponentActivity() {
                         pairingError = pairingError,
                         isPairing = isPairing,
                         onRefreshDiscovery = { viewModel.startDiscovery() },
-                        onScanQrClick = {
-                            val opts = ScanOptions().apply {
-                                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                setPrompt("Escanea el código QR de la Fire TV")
-                                setBeepEnabled(false)
-                                setOrientationLocked(true)
-                            }
-                            qrLauncher.launch(opts)
-                        },
+                        onScanQrClick = { showQrScanner = true },
                         onManualAddressSubmit = { viewModel.openPairFromAddressInput(it) },
                         onOpenPair = { host, port, label -> viewModel.openPairDialog(host, port, label) },
                         onDismissPair = { viewModel.dismissPairDialog() },
                         onSubmitPin = { viewModel.submitPairing(it) },
                         onSelectScreen = { viewModel.selectScreen(it) },
                         onDeleteScreen = { viewModel.removeSavedScreen(it) },
+                    )
+                }
+
+                if (showManualEntry) {
+                    ManualIpDialog(
+                        onDismiss = { showManualEntry = false },
+                        onConfirm = { input ->
+                            val accepted = viewModel.openPairFromAddressInput(input)
+                            if (accepted) {
+                                showManualEntry = false
+                            }
+                            accepted
+                        },
                     )
                 }
 

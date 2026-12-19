@@ -35,6 +35,71 @@ object ScreenLoopProtocol {
     const val ACTION_NEXT = "next"
     const val ACTION_RELOAD = "reload"
 
+    /**
+     * Percent-encodes a value for use in an HTTP header. Emoji, accents and
+     * other non-ASCII characters become ASCII `%HH` sequences so OkHttp/Ktor
+     * never reject the header with "Unexpected char".
+     */
+    fun encodeHeaderValue(value: String): String = buildString {
+        for (byte in value.toByteArray(Charsets.UTF_8)) {
+            val code = byte.toInt() and 0xFF
+            val char = code.toChar()
+            if (char in 'A'..'Z' || char in 'a'..'z' || char in '0'..'9' ||
+                char == '-' || char == '.' || char == '_' || char == '~'
+            ) {
+                append(char)
+            } else {
+                append('%')
+                append(HEADER_HEX[code shr 4])
+                append(HEADER_HEX[code and 0xF])
+            }
+        }
+    }
+
+    /**
+     * Decodes a value produced by [encodeHeaderValue]. Raw ASCII values from
+     * older clients pass through unchanged, including a literal `%` that is
+     * not followed by two hex digits.
+     */
+    fun decodeHeaderValue(value: String): String {
+        val out = java.io.ByteArrayOutputStream(value.length)
+        var i = 0
+        while (i < value.length) {
+            val char = value[i]
+            if (char == '%' && i + 2 < value.length) {
+                val high = hexDigit(value[i + 1])
+                val low = hexDigit(value[i + 2])
+                if (high >= 0 && low >= 0) {
+                    out.write((high shl 4) or low)
+                    i += 3
+                    continue
+                }
+            }
+            if (Character.isHighSurrogate(char) && i + 1 < value.length &&
+                Character.isLowSurrogate(value[i + 1])
+            ) {
+                val pair = value.substring(i, i + 2)
+                val pairBytes = pair.toByteArray(Charsets.UTF_8)
+                out.write(pairBytes, 0, pairBytes.size)
+                i += 2
+                continue
+            }
+            val bytes = char.toString().toByteArray(Charsets.UTF_8)
+            out.write(bytes, 0, bytes.size)
+            i++
+        }
+        return out.toByteArray().toString(Charsets.UTF_8)
+    }
+
+    private fun hexDigit(char: Char): Int = when (char) {
+        in '0'..'9' -> char - '0'
+        in 'a'..'f' -> char - 'a' + 10
+        in 'A'..'F' -> char - 'A' + 10
+        else -> -1
+    }
+
+    private const val HEADER_HEX = "0123456789ABCDEF"
+
     /** Formats the canonical HTTP endpoint URL shown in QR codes on the TV. */
     fun formatEndpointUrl(host: String, port: Int = DEFAULT_PORT): String {
         val cleanHost = host.trim()
@@ -65,6 +130,18 @@ object ScreenLoopProtocol {
         } catch (_: Exception) {
             null
         }
+    }
+
+    private val IPV4_PATTERN = Regex("""\d{1,3}(?:\.\d{1,3}){3}""")
+
+    /**
+     * Returns true when a scanned QR payload matches the endpoint URL shown on
+     * ScreenLoop TVs (`http://<ipv4>:8765`). The controller uses this to reject
+     * QR codes that do not come from a ScreenLoop screen while scanning.
+     */
+    fun isScreenLoopQrContent(raw: String): Boolean {
+        val endpoint = parseEndpoint(raw) ?: return false
+        return endpoint.port == DEFAULT_PORT && IPV4_PATTERN.matches(endpoint.host)
     }
 }
 

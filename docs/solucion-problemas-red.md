@@ -6,7 +6,7 @@ ScreenLoop funciona 100% en tu red local sin internet, pero requiere que teléfo
 
 mDNS (`_screenloop._tcp.`) depende de paquetes multicast en la red local. Algunos routers o redes empresariales lo bloquean.
 
-- **Solución rápida:** en la Fire TV pulsa **OK / Menú** para mostrar el **QR** y la IP (`http://192.168.x.x:8765`). En el teléfono usa **Escanear QR** o **IP manual**.
+- **Solución rápida:** en la Fire TV pulsa **OK / Menú**, abre **Ajustes** y activa el **modo emparejamiento** para mostrar el **QR** y la IP (`http://192.168.x.x:8765`). En el teléfono usa **Escanear QR** o **IP manual**.
 
 ## 2. Error de conexión o tiempo agotado incluso con IP manual
 

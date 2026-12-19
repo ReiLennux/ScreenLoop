@@ -82,11 +82,13 @@ class TvApiClientTest {
             ),
         )
 
+        val fileName = "✨HW68 mini✨ | SMARTWATCH [961591195168314].mp4"
+        val title = "✨ Promo ✨"
         val status = client.uploadVideoChunked(
             screen = screen,
             videoId = "vid1",
-            fileName = "demo.mp4",
-            title = "Demo",
+            fileName = fileName,
+            title = title,
             totalSize = payload.size.toLong(),
             sha256 = sha,
             openStreamAtOffset = { off ->
@@ -100,6 +102,8 @@ class TvApiClientTest {
         val putReq = server.takeRequest()
         assertEquals("256", putReq.getHeader(ScreenLoopProtocol.HEADER_UPLOAD_OFFSET))
         assertEquals(sha, putReq.getHeader(ScreenLoopProtocol.HEADER_FILE_SHA256))
+        assertEquals(ScreenLoopProtocol.encodeHeaderValue(fileName), putReq.getHeader(ScreenLoopProtocol.HEADER_FILE_NAME))
+        assertEquals(ScreenLoopProtocol.encodeHeaderValue(title), putReq.getHeader(ScreenLoopProtocol.HEADER_VIDEO_TITLE))
         assertEquals(768L, putReq.bodySize)
     }
 }
