@@ -50,12 +50,16 @@ class VideoUploadWorker @AssistedInject constructor(
             ?: UUID.randomUUID().toString().replace("-", "").take(12)
 
         val screen = screenRepository.getScreen(screenId)
-            ?: return Result.failure(workDataOf(KEY_ERROR to "Pantalla no encontrada"))
+            ?: return Result.failure(
+                workDataOf(KEY_ERROR to applicationContext.getString(R.string.upload_error_screen_not_found)),
+            )
 
         val uri = Uri.parse(uriString)
         val (fileName, fileSize) = queryFileMeta(uri)
         if (fileSize <= 0L) {
-            return Result.failure(workDataOf(KEY_ERROR to "No se pudo leer el tamaño del video"))
+            return Result.failure(
+                workDataOf(KEY_ERROR to applicationContext.getString(R.string.upload_error_read_size)),
+            )
         }
 
         val title = customTitle.ifBlank { fileName.substringBeforeLast('.') }
@@ -100,7 +104,7 @@ class VideoUploadWorker @AssistedInject constructor(
         } catch (e: ApiException) {
             val detail = buildString {
                 if (e.errorCode != null) append("[${e.errorCode}] ")
-                append(e.message ?: "Error del servidor")
+                append(e.message ?: applicationContext.getString(R.string.upload_error_server))
             }
             Log.e(TAG, "Upload failed videoId=$videoId http=${e.httpCode} detail=$detail", e)
             if (e.httpCode in 500..599 && e.httpCode != 507 && runAttemptCount < 3) {
@@ -115,13 +119,23 @@ class VideoUploadWorker @AssistedInject constructor(
                 Result.retry()
             } else {
                 releaseUriPermission(uri)
-                Result.failure(workDataOf(KEY_ERROR to (e.message ?: "Error de red")))
+                Result.failure(
+                    workDataOf(
+                        KEY_ERROR to (e.message
+                            ?: applicationContext.getString(R.string.upload_error_network)),
+                    ),
+                )
             }
         } catch (e: Exception) {
             Log.e(TAG, "Upload unexpected error videoId=$videoId", e)
             releaseUriPermission(uri)
             Result.failure(
-                workDataOf(KEY_ERROR to (e.message ?: "Error inesperado: ${e.javaClass.simpleName}")),
+                workDataOf(
+                    KEY_ERROR to (e.message ?: applicationContext.getString(
+                        R.string.upload_error_unexpected,
+                        e.javaClass.simpleName,
+                    )),
+                ),
             )
         }
     }
@@ -163,13 +177,13 @@ class VideoUploadWorker @AssistedInject constructor(
                 if (read <= 0) break
                 digest.update(buf, 0, read)
             }
-        } ?: throw IOException("No se pudo abrir el video seleccionado")
+        } ?: throw IOException(applicationContext.getString(R.string.upload_error_open_video))
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun openStreamAt(uri: Uri, offset: Long): InputStream {
         val stream = applicationContext.contentResolver.openInputStream(uri)
-            ?: throw IOException("No se pudo leer el video")
+            ?: throw IOException(applicationContext.getString(R.string.upload_error_read_video))
         var remaining = offset
         while (remaining > 0L) {
             val skipped = stream.skip(remaining)
@@ -198,8 +212,8 @@ class VideoUploadWorker @AssistedInject constructor(
     private fun createForegroundInfo(title: String, percent: Int): ForegroundInfo {
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Subiendo a TV: $title")
-            .setContentText("$percent%")
+            .setContentTitle(applicationContext.getString(R.string.upload_notification_title, title))
+            .setContentText(applicationContext.getString(R.string.upload_notification_progress, percent))
             .setProgress(100, percent, false)
             .setOngoing(true)
             .build()

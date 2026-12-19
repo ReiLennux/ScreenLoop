@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -149,6 +150,7 @@ class MainActivity : ComponentActivity() {
                 val hasActiveVideos = playlist.items.any { it.enabled }
 
                 val coroutineScope = rememberCoroutineScope()
+                val sideImageImportError = stringResource(R.string.error_side_image_import)
                 var pendingSideSlot by remember { mutableStateOf<SideImageSlot?>(null) }
                 val sideImageLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument(),
@@ -162,7 +164,7 @@ class MainActivity : ComponentActivity() {
                                     configStore.saveSideImage(slot, input)
                                 }
                             }.onFailure {
-                                logger.error("Settings", "No se pudo importar la imagen lateral", it)
+                                logger.error("Settings", sideImageImportError, it)
                             }
                         }
                     }
@@ -236,7 +238,7 @@ class MainActivity : ComponentActivity() {
                             leftSideBitmap?.let { bitmap ->
                                 Image(
                                     bitmap = bitmap,
-                                    contentDescription = "Imagen lateral izquierda",
+                                    contentDescription = stringResource(R.string.cd_side_image_left),
                                     contentScale = imageScale,
                                     modifier = Modifier
                                         .align(Alignment.CenterStart)
@@ -248,7 +250,7 @@ class MainActivity : ComponentActivity() {
                             rightSideBitmap?.let { bitmap ->
                                 Image(
                                     bitmap = bitmap,
-                                    contentDescription = "Imagen lateral derecha",
+                                    contentDescription = stringResource(R.string.cd_side_image_right),
                                     contentScale = imageScale,
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
@@ -444,7 +446,7 @@ private fun StandbyPairingScreen(
 ) {
     val endpointUrl = ipAddress?.let {
         ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
-    } ?: "Conecta la TV a WiFi o Ethernet"
+    } ?: stringResource(R.string.standby_endpoint_fallback)
 
     val qrBitmap = remember(ipAddress) {
         ipAddress?.let {
@@ -485,12 +487,12 @@ private fun StandbyPairingScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "No hay videos activos en esta pantalla.",
+                        text = stringResource(R.string.standby_no_videos),
                         color = Color(0xFFCBD5E1),
                         fontSize = (18 * scale).sp,
                     )
                     Text(
-                        text = "Para vincular tu teléfono, abre Ajustes con el control remoto y activa el modo emparejamiento.",
+                        text = stringResource(R.string.standby_enable_pairing_hint),
                         color = Color(0xFF94A3B8),
                         fontSize = (15 * scale).sp,
                     )
@@ -512,7 +514,7 @@ private fun StandbyPairingScreen(
                 if (qrBitmap != null) {
                     Image(
                         bitmap = qrBitmap.asImageBitmap(),
-                        contentDescription = "QR ScreenLoop",
+                        contentDescription = stringResource(R.string.cd_qr),
                         modifier = Modifier
                             .size(qrSize)
                             .background(Color.White, RoundedCornerShape(12.dp))
@@ -528,7 +530,7 @@ private fun StandbyPairingScreen(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "No hay videos activos. Vincula tu teléfono con ScreenLoop:",
+                        text = stringResource(R.string.standby_no_videos_with_link),
                         color = Color(0xFFCBD5E1),
                         fontSize = (16 * scale).sp,
                     )
@@ -541,19 +543,26 @@ private fun StandbyPairingScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "PIN: ${pin.chunked(3).joinToString(" ")}",
+                        text = stringResource(
+                            R.string.standby_pin,
+                            pin.chunked(3).joinToString(" "),
+                        ),
                         color = Color(0xFFFACC15),
                         fontSize = (36 * scale).sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = "Caduca en %02d:%02d".format(pinSecondsLeft / 60, pinSecondsLeft % 60),
+                        text = stringResource(
+                            R.string.standby_pin_expires,
+                            pinSecondsLeft / 60,
+                            pinSecondsLeft % 60,
+                        ),
                         color = Color(0xFF94A3B8),
                         fontSize = (14 * scale).sp,
                     )
                     Text(
-                        text = "Presiona OK o Menú en el control remoto para abrir ajustes y diagnóstico.",
+                        text = stringResource(R.string.standby_open_settings_hint),
                         color = Color(0xFF94A3B8),
                         fontSize = (13 * scale).sp,
                     )

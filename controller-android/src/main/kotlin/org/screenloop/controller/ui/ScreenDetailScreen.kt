@@ -56,9 +56,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.screenloop.controller.R
 import org.screenloop.controller.ui.components.ScreenLoopTextField
 import org.screenloop.shared.PlaylistItem
 import org.screenloop.shared.Response
@@ -92,7 +94,10 @@ fun ScreenDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                        )
                     }
                 },
                 actions = {
@@ -102,7 +107,10 @@ fun ScreenDetailScreen(
                             onRefresh()
                         },
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Recargar")
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.cd_reload),
+                        )
                     }
                 },
             )
@@ -111,7 +119,7 @@ fun ScreenDetailScreen(
             ExtendedFloatingActionButton(
                 onClick = onPickVideo,
                 icon = { Icon(Icons.Default.Upload, contentDescription = null) },
-                text = { Text("Subir video") },
+                text = { Text(stringResource(R.string.action_upload_video)) },
             )
         },
     ) { padding ->
@@ -183,14 +191,14 @@ fun ScreenDetailScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             modifier = Modifier.imePadding(),
-            title = { Text("Eliminar video") },
+            title = { Text(stringResource(R.string.dialog_delete_title)) },
             text = {
                 Column(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
                         .imePadding(),
                 ) {
-                    Text("¿Borrar '${target.title}' de la Fire TV?")
+                    Text(stringResource(R.string.dialog_delete_message, target.title))
                 }
             },
             confirmButton = {
@@ -200,11 +208,13 @@ fun ScreenDetailScreen(
                         pendingDelete = null
                     },
                 ) {
-                    Text("Eliminar")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") }
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             },
         )
     }
@@ -249,7 +259,11 @@ private fun LazyListScope.addControlItems(
                 ) {
                     Text(
                         text = if (uploadState.isRunning) {
-                            "Subiendo: ${uploadState.title} (${uploadState.percent}%)"
+                            stringResource(
+                                R.string.upload_progress,
+                                uploadState.title,
+                                uploadState.percent,
+                            )
                         } else {
                             uploadState.error ?: uploadState.title
                         },
@@ -279,7 +293,7 @@ private fun LazyListScope.addPlaylistItems(
 ) {
     item {
         Text(
-            text = "Playlist (${state.playlistItems.size})",
+            text = stringResource(R.string.playlist_title, state.playlistItems.size),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
@@ -288,7 +302,7 @@ private fun LazyListScope.addPlaylistItems(
     if (state.playlistItems.isEmpty()) {
         item {
             Text(
-                text = "La playlist está vacía. Pulsa 'Subir video' para enviar un MP4 a la Fire TV.",
+                text = stringResource(R.string.playlist_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -321,13 +335,19 @@ private fun LazyListScope.addPlaylistItems(
                         enabled = index > 0,
                         onClick = { onMoveItem(index, -1) },
                     ) {
-                        Icon(Icons.Default.ArrowUpward, contentDescription = "Subir")
+                        Icon(
+                            Icons.Default.ArrowUpward,
+                            contentDescription = stringResource(R.string.cd_move_up),
+                        )
                     }
                     IconButton(
                         enabled = index < state.playlistItems.lastIndex,
                         onClick = { onMoveItem(index, 1) },
                     ) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = "Bajar")
+                        Icon(
+                            Icons.Default.ArrowDownward,
+                            contentDescription = stringResource(R.string.cd_move_down),
+                        )
                     }
                     Switch(
                         checked = item.enabled,
@@ -335,7 +355,10 @@ private fun LazyListScope.addPlaylistItems(
                     )
                     Spacer(Modifier.width(4.dp))
                     IconButton(onClick = { onRequestDelete(item) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Borrar video")
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.cd_delete_video),
+                        )
                     }
                 }
             }
@@ -379,9 +402,16 @@ private fun DeviceControlCard(
                     )
                     Text(
                         text = when {
-                            status == null -> "Sin conexión"
-                            else -> "${if (isPlaying) "Reproduciendo" else "Pausado"}: " +
-                                (status.currentTitle ?: "Sin reproducción activa")
+                            status == null -> stringResource(R.string.status_no_connection)
+                            else -> {
+                                val title = status.currentTitle
+                                    ?: stringResource(R.string.status_nothing_playing)
+                                stringResource(
+                                    if (isPlaying) R.string.status_playing_title
+                                    else R.string.status_paused_title,
+                                    title,
+                                )
+                            }
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -403,7 +433,7 @@ private fun DeviceControlCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Default.SkipNext,
-                                contentDescription = "Siguiente",
+                                contentDescription = stringResource(R.string.cd_next),
                             )
                         }
                     }
@@ -422,21 +452,26 @@ private fun DeviceControlCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (isPlaying) "Pausar" else "Reproducir",
+                                contentDescription = stringResource(
+                                    if (isPlaying) R.string.cd_pause else R.string.cd_play,
+                                ),
                                 modifier = Modifier.size(32.dp),
                             )
                         }
                     }
                 }
             }
-            val meta = buildList {
-                add("IP ${state.screen.host}:${state.screen.port}")
-                state.info?.let {
-                    add(
-                        "Libre ${formatBytes(it.freeSpaceBytes)} / ${formatBytes(it.totalSpaceBytes)}",
-                    )
-                }
-            }.joinToString(" · ")
+            val metaParts = mutableListOf(
+                stringResource(R.string.meta_ip, state.screen.host, state.screen.port),
+            )
+            state.info?.let {
+                metaParts += stringResource(
+                    R.string.meta_free_space,
+                    formatBytes(it.freeSpaceBytes),
+                    formatBytes(it.totalSpaceBytes),
+                )
+            }
+            val meta = metaParts.joinToString(" · ")
             Text(
                 text = meta,
                 style = MaterialTheme.typography.bodySmall,
@@ -459,7 +494,7 @@ fun VideoTitlePromptDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.imePadding(),
-        title = { Text("Enviar video a la TV") },
+        title = { Text(stringResource(R.string.dialog_upload_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -467,31 +502,32 @@ fun VideoTitlePromptDialog(
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Puedes poner un título para identificar este video en la playlist (opcional).")
+                Text(stringResource(R.string.dialog_upload_message))
                 ScreenLoopTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = "Título (ej. Promo verano)",
+                    label = stringResource(R.string.field_video_title),
                 )
             }
         },
         confirmButton = {
             Button(onClick = { onConfirm(uri, title) }) {
-                Text("Subir")
+                Text(stringResource(R.string.action_upload))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
 
+@Composable
 private fun formatBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 MB"
+    if (bytes <= 0L) return stringResource(R.string.bytes_zero)
     val mb = bytes / (1024.0 * 1024.0)
     return if (mb >= 1024.0) {
-        String.format(Locale.US, "%.1f GB", mb / 1024.0)
+        String.format(Locale.US, stringResource(R.string.bytes_gb), mb / 1024.0)
     } else {
-        String.format(Locale.US, "%.0f MB", mb)
+        String.format(Locale.US, stringResource(R.string.bytes_mb), mb)
     }
 }

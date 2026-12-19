@@ -76,6 +76,7 @@ class SignageService : Service() {
         }
 
         server = ScreenLoopServer(
+            context = this,
             port = ScreenLoopProtocol.DEFAULT_PORT,
             configStore = configStore,
             storageManager = storageManager,

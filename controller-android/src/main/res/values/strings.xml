@@ -3,4 +3,98 @@
     <string name="upload_channel_name">Subida de videos</string>
     <string name="validation_address_invalid">Dirección no válida</string>
     <string name="validation_pin_invalid">El PIN debe tener 6 dígitos</string>
+
+    <!-- Acciones y navegación -->
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_continue">Continuar</string>
+    <string name="action_link">Vincular</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_upload">Subir</string>
+    <string name="action_upload_video">Subir video</string>
+    <string name="action_back">Volver</string>
+    <string name="action_allow_access">Permitir acceso</string>
+    <string name="action_open_app_settings">Abrir ajustes de la app</string>
+    <string name="action_enter_ip_pin">Ingresar IP o PIN manualmente</string>
+    <string name="action_scan_qr">Escanear QR</string>
+    <string name="action_manual_ip">IP manual</string>
+
+    <!-- Descripciones de iconos -->
+    <string name="cd_back">Volver</string>
+    <string name="cd_reload">Recargar</string>
+    <string name="cd_search_tvs">Buscar TVs</string>
+    <string name="cd_scan_qr">Escanear QR</string>
+    <string name="cd_manual_ip">IP manual</string>
+    <string name="cd_forget_tv">Olvidar TV</string>
+    <string name="cd_move_up">Subir</string>
+    <string name="cd_move_down">Bajar</string>
+    <string name="cd_delete_video">Borrar video</string>
+    <string name="cd_next">Siguiente</string>
+    <string name="cd_pause">Pausar</string>
+    <string name="cd_play">Reproducir</string>
+    <string name="cd_torch_off">Apagar linterna</string>
+    <string name="cd_torch_on">Encender linterna</string>
+
+    <!-- Lista de pantallas -->
+    <string name="screens_my_title">Mis pantallas (%1$d)</string>
+    <string name="screens_empty">No tienes pantallas vinculadas todavía. Selecciona una Fire TV detectada abajo o escanea su QR.</string>
+    <string name="screens_network_title">Pantallas en la red (mDNS)</string>
+    <string name="screens_searching">Buscando...</string>
+    <string name="screens_no_discovered">No se han detectado TVs por mDNS aún. Si tu router bloquea mDNS, usa Escanear QR o IP manual.</string>
+
+    <!-- Diálogos de conexión -->
+    <string name="dialog_connect_ip_title">Conectar por IP</string>
+    <string name="dialog_connect_ip_message">Ingresa la IP o URL mostrada en la pantalla de la Fire TV (ej. 192.168.1.50:8765).</string>
+    <string name="field_ip_or_url">IP o URL</string>
+    <string name="dialog_pair_title">Vincular con %1$s</string>
+    <string name="dialog_pair_message">Introduce el PIN de 6 dígitos que aparece en la Fire TV (%1$s:%2$d). Si no lo ves, activa el modo emparejamiento en Ajustes de la TV.</string>
+    <string name="field_pin">PIN (6 dígitos)</string>
+
+    <!-- Detalle de pantalla y playlist -->
+    <string name="dialog_delete_title">Eliminar video</string>
+    <string name="dialog_delete_message">¿Borrar \'%1$s\' de la Fire TV?</string>
+    <string name="upload_progress">Subiendo: %1$s (%2$d%%)</string>
+    <string name="playlist_title">Playlist (%1$d)</string>
+    <string name="playlist_empty">La playlist está vacía. Pulsa \'Subir video\' para enviar un MP4 a la Fire TV.</string>
+    <string name="status_no_connection">Sin conexión</string>
+    <string name="status_playing_title">Reproduciendo: %1$s</string>
+    <string name="status_paused_title">Pausado: %1$s</string>
+    <string name="status_nothing_playing">Sin reproducción activa</string>
+    <string name="meta_ip">IP %1$s:%2$d</string>
+    <string name="meta_free_space">Libre %1$s / %2$s</string>
+    <string name="bytes_zero">0 MB</string>
+    <string name="bytes_mb">%.0f MB</string>
+    <string name="bytes_gb">%.1f GB</string>
+    <string name="dialog_upload_title">Enviar video a la TV</string>
+    <string name="dialog_upload_message">Puedes poner un título para identificar este video en la playlist (opcional).</string>
+    <string name="field_video_title">Título (ej. Promo verano)</string>
+
+    <!-- Escáner QR -->
+    <string name="qr_hint">Apunta al código QR de la TV</string>
+    <string name="qr_not_screenloop">Este código no es de una pantalla ScreenLoop</string>
+    <string name="qr_connecting">Conectando…</string>
+    <string name="permission_camera_title">Se necesita el permiso de cámara</string>
+    <string name="permission_camera_message">ScreenLoop usa la cámara para escanear el código QR que muestra tu Fire TV. Si lo denegaste, activa el permiso de cámara en los ajustes de la app para poder escanear.</string>
+
+    <!-- Errores y estado de subida -->
+    <string name="error_pair_failed">No se pudo vincular con la TV</string>
+    <string name="error_no_connection">Sin conexión con %1$s</string>
+    <string name="error_command_failed">Error en el comando</string>
+    <string name="error_delete_video_failed">No se pudo borrar el video</string>
+    <string name="error_update_playlist_failed">No se pudo actualizar la lista</string>
+    <string name="default_video_title">Video</string>
+    <string name="upload_title_error">Error al subir</string>
+    <string name="upload_title_failed">Subida fallida</string>
+    <string name="upload_error_failed">No se pudo subir el video: %1$s</string>
+    <string name="upload_title_cancelled">Subida cancelada</string>
+    <string name="upload_error_cancelled">La subida fue cancelada</string>
+    <string name="upload_error_screen_not_found">Pantalla no encontrada</string>
+    <string name="upload_error_read_size">No se pudo leer el tamaño del video</string>
+    <string name="upload_error_server">Error del servidor</string>
+    <string name="upload_error_open_video">No se pudo abrir el video seleccionado</string>
+    <string name="upload_error_read_video">No se pudo leer el video</string>
+    <string name="upload_error_network">Error de red</string>
+    <string name="upload_error_unexpected">Error inesperado: %1$s</string>
+    <string name="upload_notification_title">Subiendo a TV: %1$s</string>
+    <string name="upload_notification_progress">%1$d%%</string>
 </resources>

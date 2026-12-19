@@ -1,5 +1,6 @@
 package org.screenloop.player.server
 
+import android.content.Context
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -20,6 +21,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
 import org.screenloop.player.BuildConfig
+import org.screenloop.player.R
 import org.screenloop.player.data.AmbientColorExtractor
 import org.screenloop.player.data.AppLogger
 import org.screenloop.player.data.ChunkWriteResult
@@ -42,6 +44,7 @@ import org.screenloop.shared.VideoListResponse
  * resumable chunked video uploads, playlist updates, and remote playback controls.
  */
 class ScreenLoopServer(
+    private val context: Context,
     private val port: Int = ScreenLoopProtocol.DEFAULT_PORT,
     private val configStore: DeviceConfigStore,
     private val storageManager: MediaStorageManager,
@@ -64,7 +67,11 @@ class ScreenLoopServer(
                     logger.error("HTTP", "Unhandled server error", cause)
                     call.respond(
                         HttpStatusCode.InternalServerError,
-                        ApiErrorResponse(error = cause.message ?: "Internal server error", code = "INTERNAL_ERROR"),
+                        ApiErrorResponse(
+                            error = cause.message
+                                ?: context.getString(R.string.server_internal_error),
+                            code = "INTERNAL_ERROR",
+                        ),
                     )
                 }
             }
@@ -107,7 +114,10 @@ class ScreenLoopServer(
                             call.respond(
                                 HttpStatusCode.Unauthorized,
                                 ApiErrorResponse(
-                                    error = "PIN incorrecto. Intentos restantes: ${result.remainingAttempts}",
+                                    error = context.getString(
+                                        R.string.server_pin_incorrect,
+                                        result.remainingAttempts,
+                                    ),
                                     code = "INVALID_PIN",
                                 ),
                             )
@@ -118,7 +128,10 @@ class ScreenLoopServer(
                             call.respond(
                                 HttpStatusCode.TooManyRequests,
                                 ApiErrorResponse(
-                                    error = "Demasiados intentos. Espera ${result.retryAfterSeconds}s",
+                                    error = context.getString(
+                                        R.string.server_pin_locked,
+                                        result.retryAfterSeconds,
+                                    ),
                                     code = "PIN_LOCKED",
                                 ),
                             )
@@ -213,7 +226,8 @@ class ScreenLoopServer(
                         call.respond(
                             HttpStatusCode.InternalServerError,
                             ApiErrorResponse(
-                                error = e.message ?: "Error interno al recibir el video",
+                                error = e.message
+                                    ?: context.getString(R.string.server_upload_error),
                                 code = "UPLOAD_ERROR",
                             ),
                         )
@@ -231,7 +245,10 @@ class ScreenLoopServer(
                     } else {
                         call.respond(
                             HttpStatusCode.NotFound,
-                            ApiErrorResponse(error = "Video no encontrado", code = "NOT_FOUND"),
+                            ApiErrorResponse(
+                                error = context.getString(R.string.server_video_not_found),
+                                code = "NOT_FOUND",
+                            ),
                         )
                     }
                 }
@@ -249,7 +266,10 @@ class ScreenLoopServer(
                         call.respond(
                             HttpStatusCode.BadRequest,
                             ApiErrorResponse(
-                                error = "El archivo '${missing.file}' no existe en la TV",
+                                error = context.getString(
+                                    R.string.server_missing_file,
+                                    missing.file,
+                                ),
                                 code = "MISSING_FILE",
                             ),
                         )
@@ -276,7 +296,10 @@ class ScreenLoopServer(
                     ) {
                         call.respond(
                             HttpStatusCode.BadRequest,
-                            ApiErrorResponse(error = "Acción no soportada: $action", code = "INVALID_ACTION"),
+                            ApiErrorResponse(
+                                error = context.getString(R.string.server_invalid_action, action),
+                                code = "INVALID_ACTION",
+                            ),
                         )
                         return@post
                     }
@@ -301,7 +324,10 @@ class ScreenLoopServer(
         if (!configStore.isValidToken(token)) {
             respond(
                 HttpStatusCode.Unauthorized,
-                ApiErrorResponse(error = "Token inválido o revocado", code = "UNAUTHORIZED"),
+                ApiErrorResponse(
+                    error = context.getString(R.string.server_unauthorized),
+                    code = "UNAUTHORIZED",
+                ),
             )
             return false
         }
