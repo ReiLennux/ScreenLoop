@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.screenloop.player.data.PairedClient
 import org.screenloop.player.data.PinState
 import org.screenloop.shared.PlayerStatusResponse
@@ -65,6 +66,8 @@ fun SettingsOverlay(
     totalSpaceBytes: Long,
     playlistCount: Int,
     logs: List<String>,
+    pairingMode: Boolean,
+    onTogglePairingMode: (Boolean) -> Unit,
     onSaveDeviceName: (String) -> Unit,
     onRegeneratePin: () -> Unit,
     onRevokeClient: (String) -> Unit,
@@ -73,21 +76,34 @@ fun SettingsOverlay(
 ) {
     var editedName by remember(deviceName) { mutableStateOf(deviceName) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var pinSecondsLeft by remember(pinState.expiresAtEpochMs) { mutableStateOf(0L) }
     val closeFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         runCatching { closeFocusRequester.requestFocus() }
     }
 
+    LaunchedEffect(pinState.expiresAtEpochMs) {
+        while (true) {
+            pinSecondsLeft = ((pinState.expiresAtEpochMs - System.currentTimeMillis()) / 1000L)
+                .coerceAtLeast(0L)
+            delay(1000L)
+        }
+    }
+
     val endpointUrl = ipAddress?.let {
         ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
     } ?: "Sin red detectada (puerto ${ScreenLoopProtocol.DEFAULT_PORT})"
 
-    val qrBitmap = remember(ipAddress) {
-        ipAddress?.let {
-            QrCodeGenerator.generateBitmap(
-                ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT),
-            )
+    val qrBitmap = remember(ipAddress, pairingMode) {
+        if (pairingMode) {
+            ipAddress?.let {
+                QrCodeGenerator.generateBitmap(
+                    ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT),
+                )
+            }
+        } else {
+            null
         }
     }
 
@@ -167,54 +183,94 @@ fun SettingsOverlay(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (qrBitmap != null) {
-                                Image(
-                                    bitmap = qrBitmap.asImageBitmap(),
-                                    contentDescription = "QR de conexión",
-                                    modifier = Modifier
-                                        .size(qrSize)
-                                        .background(Color.White, RoundedCornerShape(8.dp))
-                                        .padding((6 * scale).dp),
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(qrSize)
-                                        .background(Color(0xFF334155), RoundedCornerShape(8.dp)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text("Sin WiFi/LAN", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                        if (pairingMode) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (qrBitmap != null) {
+                                    Image(
+                                        bitmap = qrBitmap.asImageBitmap(),
+                                        contentDescription = "QR de conexión",
+                                        modifier = Modifier
+                                            .size(qrSize)
+                                            .background(Color.White, RoundedCornerShape(8.dp))
+                                            .padding((6 * scale).dp),
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(qrSize)
+                                            .background(Color(0xFF334155), RoundedCornerShape(8.dp)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text("Sin WiFi/LAN", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                                    }
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("Dirección local", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                    Text(
+                                        text = endpointUrl,
+                                        color = Color(0xFF38BDF8),
+                                        fontSize = (18 * scale).sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text("PIN de emparejamiento", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                    Text(
+                                        text = pinState.pin.chunked(3).joinToString(" "),
+                                        color = Color(0xFFFACC15),
+                                        fontSize = (32 * scale).sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = FontFamily.Monospace,
+                                    )
+                                    Text(
+                                        text = "Caduca en %02d:%02d".format(pinSecondsLeft / 60, pinSecondsLeft % 60),
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 12.sp,
+                                    )
+                                    Text(
+                                        text = "Intentos restantes: ${pinState.remainingAttempts}",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 12.sp,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        TvActionButton(
+                                            label = "Generar nuevo PIN",
+                                            onClick = onRegeneratePin,
+                                        )
+                                        TvActionButton(
+                                            label = "Ocultar QR/PIN",
+                                            onClick = { onTogglePairingMode(false) },
+                                        )
+                                    }
                                 }
                             }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Dirección local", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
                                 Text(
-                                    text = endpointUrl,
-                                    color = Color(0xFF38BDF8),
+                                    text = "Modo emparejamiento desactivado",
+                                    color = Color.White,
                                     fontSize = (18 * scale).sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontFamily = FontFamily.Monospace,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("PIN de emparejamiento", color = Color(0xFF94A3B8), fontSize = 12.sp)
                                 Text(
-                                    text = pinState.pin.chunked(3).joinToString(" "),
-                                    color = Color(0xFFFACC15),
-                                    fontSize = (32 * scale).sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFamily = FontFamily.Monospace,
+                                    text = "El QR y el PIN permanecen ocultos. Activa el modo emparejamiento cuando quieras vincular un teléfono.",
+                                    color = Color(0xFF94A3B8),
+                                    fontSize = 14.sp,
                                 )
                                 TvActionButton(
-                                    label = "Generar nuevo PIN",
-                                    onClick = onRegeneratePin,
+                                    label = "Activar emparejamiento",
+                                    isPrimary = true,
+                                    onClick = { onTogglePairingMode(true) },
                                 )
                             }
                         }

@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
 import org.screenloop.player.R
 import org.screenloop.player.ScreenLoopApp
 import org.screenloop.player.service.SignageService
@@ -77,6 +79,15 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 val deviceName by app.configStore.deviceName.collectAsState()
                 val pinState by app.configStore.pinState.collectAsState()
+                val pairingMode by app.configStore.pairingMode.collectAsState()
+                var pinSecondsLeft by remember(pinState.expiresAtEpochMs) { mutableStateOf(0L) }
+                LaunchedEffect(pinState.expiresAtEpochMs) {
+                    while (true) {
+                        pinSecondsLeft = ((pinState.expiresAtEpochMs - System.currentTimeMillis()) / 1000L)
+                            .coerceAtLeast(0L)
+                        delay(1000L)
+                    }
+                }
                 val clients by app.configStore.pairedClients.collectAsState()
                 val playlist by app.playlistRepository.playlist.collectAsState()
                 val playerStatus by app.playerController.status.collectAsState()
@@ -135,6 +146,8 @@ class MainActivity : ComponentActivity() {
                             deviceName = deviceName,
                             ipAddress = ipAddress,
                             pin = pinState.pin,
+                            pinSecondsLeft = pinSecondsLeft,
+                            pairingMode = pairingMode,
                         )
                     }
 
@@ -149,6 +162,8 @@ class MainActivity : ComponentActivity() {
                             totalSpaceBytes = app.storageManager.getTotalSpaceBytes(),
                             playlistCount = playlist.items.size,
                             logs = logs,
+                            pairingMode = pairingMode,
+                            onTogglePairingMode = { app.configStore.setPairingMode(it) },
                             onSaveDeviceName = { app.configStore.setDeviceName(it) },
                             onRegeneratePin = { app.configStore.regeneratePin() },
                             onRevokeClient = { app.configStore.revokeClient(it) },
@@ -228,6 +243,8 @@ private fun StandbyPairingScreen(
     deviceName: String,
     ipAddress: String?,
     pin: String,
+    pinSecondsLeft: Long,
+    pairingMode: Boolean,
 ) {
     val endpointUrl = ipAddress?.let {
         ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
@@ -253,6 +270,38 @@ private fun StandbyPairingScreen(
         val scale = (base / 768f).coerceIn(0.8f, 1.35f)
         val safePadding = (base * 0.05f).coerceIn(24f, 64f).dp
         val qrSize = (base * 0.26f).coerceIn(140f, 260f).dp
+
+        if (!pairingMode) {
+            Surface(
+                modifier = Modifier.padding(safePadding),
+                color = Color(0xFF1E293B),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding((safePadding * 1.2f)),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
+                ) {
+                    Text(
+                        text = deviceName,
+                        color = Color.White,
+                        fontSize = (30 * scale).sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "No hay videos activos en esta pantalla.",
+                        color = Color(0xFFCBD5E1),
+                        fontSize = (18 * scale).sp,
+                    )
+                    Text(
+                        text = "Para vincular tu teléfono, abre Ajustes con el control remoto y activa el modo emparejamiento.",
+                        color = Color(0xFF94A3B8),
+                        fontSize = (15 * scale).sp,
+                    )
+                }
+            }
+            return@BoxWithConstraints
+        }
 
         Surface(
             modifier = Modifier.padding(safePadding),
@@ -301,6 +350,11 @@ private fun StandbyPairingScreen(
                         fontSize = (36 * scale).sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Caduca en %02d:%02d".format(pinSecondsLeft / 60, pinSecondsLeft % 60),
+                        color = Color(0xFF94A3B8),
+                        fontSize = (14 * scale).sp,
                     )
                     Text(
                         text = "Presiona OK o Menú en el control remoto para abrir ajustes y diagnóstico.",

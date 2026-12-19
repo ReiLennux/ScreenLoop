@@ -22,6 +22,11 @@ class PlaylistAndStorageTest {
         val store = DeviceConfigStore(tempFolder.newFolder("cfg"), clock = { now })
         val pin = store.getOrRefreshActivePin().pin
 
+        // Pairing QR/PIN are hidden until the mode is enabled from settings
+        assertFalse(store.pairingMode.value)
+        store.setPairingMode(true)
+        assertTrue(store.pairingMode.value)
+
         // Wrong pin attempt
         val bad = store.attemptPair("000000", "Test Phone")
         assertTrue(bad is PairAttemptResult.InvalidPin)
@@ -31,6 +36,7 @@ class PlaylistAndStorageTest {
         assertTrue(ok is PairAttemptResult.Success)
         val client = (ok as PairAttemptResult.Success).client
         assertTrue(store.isValidToken(client.token))
+        assertFalse(store.pairingMode.value)
 
         // Revoking removes token access
         store.revokeClient(client.id)
