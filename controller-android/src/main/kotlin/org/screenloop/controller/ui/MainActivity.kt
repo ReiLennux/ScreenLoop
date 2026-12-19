@@ -39,14 +39,16 @@ class MainActivity : ComponentActivity() {
                 val discoveredTvs by viewModel.discoveredTvs.collectAsState()
                 val isScanning by viewModel.isScanning.collectAsState()
                 val pairTarget by viewModel.pairTarget.collectAsState()
-                val pairingError by viewModel.pairingError.collectAsState()
-                val isPairing by viewModel.isPairing.collectAsState()
+                val pairing by viewModel.pairing.collectAsState()
+                val pairingPin by viewModel.pairingPin.collectAsState()
+                val showManualAddressDialog by viewModel.showManualAddressDialog.collectAsState()
+                val manualAddress by viewModel.manualAddress.collectAsState()
+                val manualAddressError by viewModel.manualAddressError.collectAsState()
                 val detailState by viewModel.detailState.collectAsState()
                 val uploadState by viewModel.uploadState.collectAsState()
 
                 var pendingUploadUri by remember { mutableStateOf<Uri?>(null) }
                 var showQrScanner by rememberSaveable { mutableStateOf(false) }
-                var showManualEntry by remember { mutableStateOf(false) }
 
                 val videoPickerLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument(),
@@ -69,7 +71,7 @@ class MainActivity : ComponentActivity() {
                         onBack = { showQrScanner = false },
                         onManualEntry = {
                             showQrScanner = false
-                            showManualEntry = true
+                            viewModel.onEvent(ScreensFormEvent.ManualAddressDialogOpened)
                         },
                         onScanResult = { raw ->
                             showQrScanner = false
@@ -95,29 +97,23 @@ class MainActivity : ComponentActivity() {
                         discoveredTvs = discoveredTvs,
                         isScanning = isScanning,
                         pairTarget = pairTarget,
-                        pairingError = pairingError,
-                        isPairing = isPairing,
+                        pairing = pairing,
+                        pairingPin = pairingPin,
+                        onEvent = { viewModel.onEvent(it) },
                         onRefreshDiscovery = { viewModel.startDiscovery() },
                         onScanQrClick = { showQrScanner = true },
-                        onManualAddressSubmit = { viewModel.openPairFromAddressInput(it) },
-                        onOpenPair = { host, port, label -> viewModel.openPairDialog(host, port, label) },
-                        onDismissPair = { viewModel.dismissPairDialog() },
-                        onSubmitPin = { viewModel.submitPairing(it) },
                         onSelectScreen = { viewModel.selectScreen(it) },
                         onDeleteScreen = { viewModel.removeSavedScreen(it) },
                     )
                 }
 
-                if (showManualEntry) {
+                if (showManualAddressDialog) {
                     ManualIpDialog(
-                        onDismiss = { showManualEntry = false },
-                        onConfirm = { input ->
-                            val accepted = viewModel.openPairFromAddressInput(input)
-                            if (accepted) {
-                                showManualEntry = false
-                            }
-                            accepted
-                        },
+                        value = manualAddress,
+                        errorMessage = manualAddressError,
+                        onValueChange = { viewModel.onEvent(ScreensFormEvent.ManualAddressChanged(it)) },
+                        onConfirm = { viewModel.onEvent(ScreensFormEvent.ManualAddressSubmitted) },
+                        onDismiss = { viewModel.onEvent(ScreensFormEvent.ManualAddressDialogClosed) },
                     )
                 }
 

@@ -43,7 +43,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShapeDefaults
 import androidx.compose.material3.Switch
@@ -60,7 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.screenloop.controller.ui.components.ScreenLoopTextField
 import org.screenloop.shared.PlaylistItem
+import org.screenloop.shared.Response
 import org.screenloop.shared.ScreenLoopProtocol
 import java.util.Locale
 
@@ -209,24 +210,27 @@ private fun LazyListScope.addControlItems(
     uploadState: UploadProgressUi?,
     onPlayerAction: (String) -> Unit,
 ) {
-    if (state.isLoading) {
-        item { LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth()) }
-    }
+    when (val status = state.status) {
+        is Response.Loading -> item {
+            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
 
-    if (state.error != null) {
-        item {
+        is Response.Error -> item {
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                 ),
             ) {
                 Text(
-                    text = state.error,
+                    text = status.message,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.padding(14.dp),
                 )
             }
         }
+
+        // Idle y Success no dibujan nada: la lista se pinta con los datos.
+        else -> Unit
     }
 
     if (uploadState != null) {
@@ -477,11 +481,10 @@ fun VideoTitlePromptDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Puedes poner un título para identificar este video en la playlist (opcional).")
-                OutlinedTextField(
+                ScreenLoopTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Título (ej. Promo verano)") },
-                    singleLine = true,
+                    label = "Título (ej. Promo verano)",
                 )
             }
         },

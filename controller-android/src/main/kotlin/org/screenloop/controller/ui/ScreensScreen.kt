@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -35,16 +34,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.screenloop.controller.data.DiscoveredTv
 import org.screenloop.controller.data.SavedScreen
+import org.screenloop.controller.ui.components.ScreenLoopTextField
+import org.screenloop.shared.Response
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,19 +57,14 @@ fun ScreensScreen(
     discoveredTvs: List<DiscoveredTv>,
     isScanning: Boolean,
     pairTarget: PairTarget?,
-    pairingError: String?,
-    isPairing: Boolean,
+    pairing: Response<Unit>,
+    pairingPin: String,
+    onEvent: (ScreensFormEvent) -> Unit,
     onRefreshDiscovery: () -> Unit,
     onScanQrClick: () -> Unit,
-    onManualAddressSubmit: (String) -> Boolean,
-    onOpenPair: (host: String, port: Int, label: String) -> Unit,
-    onDismissPair: () -> Unit,
-    onSubmitPin: (String) -> Unit,
     onSelectScreen: (SavedScreen) -> Unit,
     onDeleteScreen: (String) -> Unit,
 ) {
-    var showManualDialog by remember { mutableStateOf(false) }
-
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
@@ -92,7 +83,7 @@ fun ScreensScreen(
                     IconButton(onClick = onScanQrClick) {
                         Icon(Icons.Default.QrCodeScanner, contentDescription = "Escanear QR")
                     }
-                    IconButton(onClick = { showManualDialog = true }) {
+                    IconButton(onClick = { onEvent(ScreensFormEvent.ManualAddressDialogOpened) }) {
                         Icon(Icons.Default.Add, contentDescription = "IP manual")
                     }
                 },
@@ -121,7 +112,7 @@ fun ScreensScreen(
                         weight = 1f,
                     )
                     clickableItem(
-                        onClick = { showManualDialog = true },
+                        onClick = { onEvent(ScreensFormEvent.ManualAddressDialogOpened) },
                         label = "IP manual",
                         icon = { Icon(Icons.Default.Add, contentDescription = null) },
                         weight = 1f,
@@ -227,7 +218,13 @@ fun ScreensScreen(
                                 if (alreadySaved != null) {
                                     onSelectScreen(alreadySaved)
                                 } else {
-                                    onOpenPair(tv.host, tv.port, tv.serviceName)
+                                    onEvent(
+                                        ScreensFormEvent.PairRequested(
+                                            host = tv.host,
+                                            port = tv.port,
+                                            label = tv.serviceName,
+                                        ),
+                                    )
                                 }
                             },
                     ) {
@@ -258,7 +255,13 @@ fun ScreensScreen(
                                     if (alreadySaved != null) {
                                         onSelectScreen(alreadySaved)
                                     } else {
-                                        onOpenPair(tv.host, tv.port, tv.serviceName)
+                                        onEvent(
+                                            ScreensFormEvent.PairRequested(
+                                                host = tv.host,
+                                                port = tv.port,
+                                                label = tv.serviceName,
+                                            ),
+                                        )
                                     }
                                 },
                             ) {
@@ -271,39 +274,36 @@ fun ScreensScreen(
         }
     }
 
-    if (showManualDialog) {
-        ManualIpDialog(
-            onDismiss = { showManualDialog = false },
-            onConfirm = { input ->
-                if (onManualAddressSubmit(input)) {
-                    showManualDialog = false
-                    true
-                } else {
-                    false
-                }
-            },
-        )
-    }
-
     if (pairTarget != null) {
         PairingPinDialog(
             target = pairTarget,
-            error = pairingError,
-            isLoading = isPairing,
-            onDismiss = onDismissPair,
-            onSubmit = onSubmitPin,
+            pin = pairingPin,
+            error = (pairing as? Response.Error)?.message,
+            isLoading = pairing is Response.Loading,
+            onValueChange = { onEvent(ScreensFormEvent.PinChanged(it)) },
+            onSubmit = { onEvent(ScreensFormEvent.PinSubmitted) },
+            onDismiss = { onEvent(ScreensFormEvent.PairingDismissed) },
         )
     }
 }
 
+/**
+ * Diálogo de conexión por IP manual, controlado por el ViewModel.
+ *
+ * @param value dirección escrita hasta el momento.
+ * @param errorMessage mensaje de validación o `null` si no hay error.
+ * @param onValueChange notifica cada cambio del campo.
+ * @param onConfirm confirma el formulario.
+ * @param onDismiss cierra el diálogo.
+ */
 @Composable
 fun ManualIpDialog(
+    value: String,
+    errorMessage: String?,
+    onValueChange: (String) -> Unit,
+    onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Boolean,
 ) {
-    var input by remember { mutableStateOf("") }
-    var invalid by remember { mutableStateOf(false) }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.imePadding(),
@@ -316,27 +316,16 @@ fun ManualIpDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Ingresa la IP o URL mostrada en la pantalla de la Fire TV (ej. 192.168.1.50:8765).")
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = {
-                        input = it
-                        invalid = false
-                    },
-                    label = { Text("IP o URL") },
-                    singleLine = true,
-                    isError = invalid,
+                ScreenLoopTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    label = "IP o URL",
+                    errorMessage = errorMessage,
                 )
-                if (invalid) {
-                    Text(
-                        "Dirección no válida",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
             }
         },
         confirmButton = {
-            Button(onClick = { invalid = !onConfirm(input) }) {
+            Button(onClick = onConfirm) {
                 Text("Continuar")
             }
         },
@@ -349,13 +338,13 @@ fun ManualIpDialog(
 @Composable
 private fun PairingPinDialog(
     target: PairTarget,
+    pin: String,
     error: String?,
     isLoading: Boolean,
+    onValueChange: (String) -> Unit,
+    onSubmit: () -> Unit,
     onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit,
 ) {
-    var pin by remember { mutableStateOf("") }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.imePadding(),
@@ -371,16 +360,11 @@ private fun PairingPinDialog(
                     "Introduce el PIN de 6 dígitos que aparece en la Fire TV " +
                         "(${target.host}:${target.port}). Si no lo ves, activa el modo emparejamiento en Ajustes de la TV.",
                 )
-                OutlinedTextField(
+                ScreenLoopTextField(
                     value = pin,
-                    onValueChange = { next ->
-                        if (next.length <= 6 && next.all { it.isDigit() }) {
-                            pin = next
-                        }
-                    },
-                    label = { Text("PIN (6 dígitos)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    onValueChange = onValueChange,
+                    label = "PIN (6 dígitos)",
+                    keyboardType = KeyboardType.Number,
                 )
                 if (error != null) {
                     Text(
@@ -396,8 +380,8 @@ private fun PairingPinDialog(
         },
         confirmButton = {
             Button(
-                enabled = !isLoading && pin.length == 6,
-                onClick = { onSubmit(pin) },
+                enabled = !isLoading && pin.length == Validations.PIN_LENGTH,
+                onClick = onSubmit,
             ) {
                 Text("Vincular")
             }
