@@ -1,6 +1,6 @@
 package org.screenloop.player.ui.theme
 
-import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
@@ -44,11 +44,11 @@ private val PlayerDarkColorScheme = darkColorScheme(
 
 /**
  * Tema oscuro de la TV con la paleta de ScreenLoop, tipografía DM Sans /
- * JetBrains Mono y componentes Material 3 Expressive.
+ * JetBrains Mono y componentes Material 3 estables.
  */
 @Composable
 fun PlayerTheme(content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(
+    MaterialTheme(
         colorScheme = PlayerDarkColorScheme,
         typography = AppTypography,
         content = content,

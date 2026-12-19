@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,10 +20,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,8 +39,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.screenloop.player.ui.theme.PlayerTheme
 import org.screenloop.player.ui.theme.monoHeadlineMedium
 
 enum class TvButtonVariant {
@@ -283,8 +283,10 @@ fun TvSettingRow(
     }
 }
 
-/** Grupo de opciones con ButtonGroup Expressive y foco visible compartido. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Grupo de opciones con FlowRow: los botones bajan a otra línea cuando falta
+ * ancho en vez de forzar el mínimo intrínseco de un ButtonGroup.
+ */
 @Composable
 fun <T> TvOptionGroup(
     options: List<T>,
@@ -298,41 +300,26 @@ fun <T> TvOptionGroup(
     for (option in options) {
         labels += label(option)
     }
-    ButtonGroup(
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        overflowIndicator = { menuState ->
-            ButtonGroupDefaults.OverflowIndicator(menuState)
-        },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (index in options.indices) {
             val option = options[index]
-            val optionLabel = labels[index]
-            customItem(
-                buttonGroupContent = {
-                    TvActionButton(
-                        label = optionLabel,
-                        variant = if (option == selected) {
-                            TvButtonVariant.Tonal
-                        } else {
-                            TvButtonVariant.Outlined
-                        },
-                        modifier = if (index == 0 && firstItemFocusRequester != null) {
-                            Modifier.focusRequester(firstItemFocusRequester)
-                        } else {
-                            Modifier
-                        },
-                        onClick = { onSelect(option) },
-                    )
+            TvActionButton(
+                label = labels[index],
+                variant = if (option == selected) {
+                    TvButtonVariant.Tonal
+                } else {
+                    TvButtonVariant.Outlined
                 },
-                menuContent = { menuState ->
-                    DropdownMenuItem(
-                        text = { Text(optionLabel) },
-                        onClick = {
-                            onSelect(option)
-                            menuState.dismiss()
-                        },
-                    )
+                modifier = if (index == 0 && firstItemFocusRequester != null) {
+                    Modifier.focusRequester(firstItemFocusRequester)
+                } else {
+                    Modifier
                 },
+                onClick = { onSelect(option) },
             )
         }
     }
@@ -446,4 +433,23 @@ fun TvPinDisplay(
             )
             .padding(horizontal = 14.dp, vertical = 6.dp),
     )
+}
+
+@Preview(name = "Opciones 186dp", widthDp = 186, heightDp = 320, showBackground = true)
+@Composable
+private fun TvOptionGroupNarrowPreview() {
+    PlayerTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            TvOptionGroup(
+                options = listOf("Ajustar", "Llenar", "Rotar", "Ambiente"),
+                selected = "Ambiente",
+                label = { it },
+                onSelect = {},
+            )
+        }
+    }
 }
