@@ -51,16 +51,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.screenloop.player.R
@@ -69,6 +65,10 @@ import org.screenloop.player.data.PinState
 import org.screenloop.player.data.SideImageFit
 import org.screenloop.player.data.SideImageSlot
 import org.screenloop.player.data.VideoDisplayMode
+import org.screenloop.player.ui.theme.monoHeadlineMedium
+import org.screenloop.player.ui.theme.monoLabelSmall
+import org.screenloop.player.ui.theme.monoTitleMedium
+import org.screenloop.player.ui.theme.scaled
 import org.screenloop.shared.PlayerStatusResponse
 import org.screenloop.shared.ScreenLoopProtocol
 
@@ -368,10 +368,7 @@ private fun HeaderInfo(
     Column(modifier = modifier) {
         Text(
             text = stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = (24 * scale).sp,
-                fontWeight = FontWeight.Bold,
-            ),
+            style = MaterialTheme.typography.headlineSmall.scaled(scale),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -384,7 +381,7 @@ private fun HeaderInfo(
                 formatBytes(freeSpaceBytes),
                 formatBytes(totalSpaceBytes),
             ),
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = (13 * scale).sp),
+            style = MaterialTheme.typography.bodySmall.scaled(scale),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -438,7 +435,10 @@ private fun ConnectionPanel(
                             contentDescription = stringResource(R.string.cd_qr_connection),
                             modifier = Modifier
                                 .size(qrSize)
-                                .background(Color.White, MaterialTheme.shapes.medium)
+                                .background(
+                                    MaterialTheme.colorScheme.inverseSurface,
+                                    MaterialTheme.shapes.medium,
+                                )
                                 .padding((6 * scale).dp),
                         )
                     } else {
@@ -452,9 +452,9 @@ private fun ConnectionPanel(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                stringResource(R.string.settings_no_wifi),
+                                text = stringResource(R.string.settings_no_wifi),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = (13 * scale).sp,
+                                style = MaterialTheme.typography.bodySmall.scaled(scale),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -469,9 +469,7 @@ private fun ConnectionPanel(
                         Text(
                             text = endpointUrl,
                             color = MaterialTheme.colorScheme.primary,
-                            fontSize = (18 * scale).sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.monoTitleMedium.scaled(scale),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -484,9 +482,7 @@ private fun ConnectionPanel(
                             Text(
                                 text = pinState.pin.chunked(3).joinToString(" "),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontSize = (30 * scale).sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.monoHeadlineMedium.scaled(scale),
                                 modifier = Modifier.padding(
                                     horizontal = (14 * scale).dp,
                                     vertical = (4 * scale).dp,
@@ -500,7 +496,7 @@ private fun ConnectionPanel(
                                 pinSecondsLeft % 60,
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = (12 * scale).sp,
+                            style = MaterialTheme.typography.bodySmall.scaled(scale),
                         )
                         Text(
                             text = stringResource(
@@ -508,7 +504,7 @@ private fun ConnectionPanel(
                                 pinState.remainingAttempts,
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = (12 * scale).sp,
+                            style = MaterialTheme.typography.bodySmall.scaled(scale),
                         )
                     }
                 }
@@ -532,13 +528,12 @@ private fun ConnectionPanel(
                     Text(
                         text = stringResource(R.string.settings_pairing_disabled),
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = (18 * scale).sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium.scaled(scale),
                     )
                     Text(
                         text = stringResource(R.string.settings_pairing_disabled_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = (14 * scale).sp,
+                        style = MaterialTheme.typography.bodySmall.scaled(scale),
                     )
                     TvActionButton(
                         label = stringResource(R.string.action_enable_pairing),
@@ -579,10 +574,9 @@ private fun ConnectionPanel(
                             }
                         },
                     shape = MaterialTheme.shapes.medium,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = (15 * scale).sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
+                    textStyle = MaterialTheme.typography.bodyMedium
+                        .scaled(scale)
+                        .copy(color = MaterialTheme.colorScheme.onSurface),
                 )
                 TvActionButton(
                     label = stringResource(R.string.action_save),
@@ -637,8 +631,7 @@ private fun RightPanel(
                     Text(
                         text = stringResource(R.string.settings_side_images_title),
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = (17 * scale).sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium.scaled(scale),
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -704,7 +697,7 @@ private fun RightPanel(
                                 (sideImageScale * 100).toInt(),
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = (14 * scale).sp,
+                            style = MaterialTheme.typography.bodyMedium.scaled(scale),
                         )
                         TvActionButton(
                             label = "+",
@@ -727,8 +720,7 @@ private fun RightPanel(
                         pairedClients.size,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = (18 * scale).sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium.scaled(scale),
                 )
                 if (pairedClients.isEmpty()) {
                     Box(
@@ -740,7 +732,7 @@ private fun RightPanel(
                         Text(
                             text = stringResource(R.string.settings_no_clients),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = (14 * scale).sp,
+                            style = MaterialTheme.typography.bodySmall.scaled(scale),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                     }
@@ -780,13 +772,12 @@ private fun PairedClientRow(
                 Text(
                     text = client.deviceName,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = (15 * scale).sp,
+                    style = MaterialTheme.typography.titleSmall.scaled(scale),
                 )
                 Text(
                     text = stringResource(R.string.settings_client_id, client.id),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = (12 * scale).sp,
+                    style = MaterialTheme.typography.bodySmall.scaled(scale),
                 )
             }
             TvActionButton(
@@ -817,8 +808,7 @@ private fun DiagnosticsPanel(
             Text(
                 text = stringResource(R.string.settings_diagnostics_title),
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = (18 * scale).sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium.scaled(scale),
                 modifier = Modifier.weight(1f),
             )
             TvActionButton(
@@ -831,7 +821,7 @@ private fun DiagnosticsPanel(
             Text(
                 text = stringResource(R.string.settings_last_error, lastError),
                 color = MaterialTheme.colorScheme.error,
-                fontSize = (12 * scale).sp,
+                style = MaterialTheme.typography.bodySmall.scaled(scale),
             )
         }
         Spacer(modifier = Modifier.height((8 * scale).dp))
@@ -857,8 +847,7 @@ private fun DiagnosticsPanel(
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        fontSize = (11 * scale).sp,
-                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.monoLabelSmall.scaled(scale),
                     )
                 }
             }
@@ -871,7 +860,7 @@ private fun FieldLabel(text: String) {
     Text(
         text = text,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.labelMedium.copy(fontSize = (12 * LocalTvUiScale.current).sp),
+        style = MaterialTheme.typography.labelMedium.scaled(LocalTvUiScale.current),
     )
 }
 
@@ -955,7 +944,7 @@ private fun TvActionButton(
             scaleY = scale
         }
         .then(focusModifier)
-    val fontSize = (14 * LocalTvUiScale.current).sp
+    val labelStyle = MaterialTheme.typography.labelLarge.scaled(LocalTvUiScale.current)
 
     if (isPrimary) {
         Button(
@@ -978,8 +967,7 @@ private fun TvActionButton(
         ) {
             Text(
                 text = label,
-                fontSize = fontSize,
-                fontWeight = FontWeight.SemiBold,
+                style = labelStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1002,7 +990,7 @@ private fun TvActionButton(
                 containerColor = if (focused) {
                     MaterialTheme.colorScheme.surfaceVariant
                 } else {
-                    Color.Transparent
+                    MaterialTheme.colorScheme.surface
                 },
                 contentColor = if (focused) {
                     MaterialTheme.colorScheme.onSurface
@@ -1013,7 +1001,7 @@ private fun TvActionButton(
         ) {
             Text(
                 text = label,
-                fontSize = fontSize,
+                style = labelStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
