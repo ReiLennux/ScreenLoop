@@ -11,6 +11,7 @@
     <string name="cd_qr">QR ScreenLoop</string>
     <string name="standby_no_videos_with_link">No hay videos activos. Vincula tu teléfono con ScreenLoop:</string>
     <string name="standby_pin">PIN: %1$s</string>
+    <string name="standby_pin_label">PIN:</string>
     <string name="standby_pin_expires">Caduca en %1$02d:%2$02d</string>
     <string name="standby_linked_to">Vinculada a %1$s</string>
     <string name="standby_linked_manage_hint">Abre Ajustes con el control remoto para gestionar los teléfonos vinculados.</string>
@@ -44,7 +45,15 @@
     <string name="settings_video_mode">Modo de video</string>
     <string name="settings_screen_name">Nombre de esta pantalla</string>
     <string name="settings_screen_name_hint">Se muestra en la pantalla de espera y en la app de control.</string>
+    <string name="settings_name_field_label">Nombre</string>
     <string name="action_save">Guardar</string>
+    <string name="settings_section_connection">Conexión</string>
+    <string name="settings_section_display">Pantalla</string>
+    <string name="settings_section_clients">Teléfonos</string>
+    <string name="settings_section_diagnostics">Diagnóstico</string>
+    <string name="settings_qr_title">Código QR</string>
+    <string name="settings_pairing_title">Emparejamiento</string>
+    <string name="settings_logs_empty">Sin registros todavía.</string>
     <string name="settings_side_images_title">Imágenes laterales del modo ambiente</string>
     <string name="action_change_left">Cambiar izq.</string>
     <string name="action_choose_left">Elegir izq.</string>
