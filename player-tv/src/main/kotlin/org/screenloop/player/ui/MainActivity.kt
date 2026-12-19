@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +82,7 @@ import org.screenloop.player.data.AmbientColorRepository
 import org.screenloop.player.data.AppLogger
 import org.screenloop.player.data.DeviceConfigStore
 import org.screenloop.player.data.MediaStorageManager
+import org.screenloop.player.data.PairedClient
 import org.screenloop.player.data.PlaylistRepository
 import org.screenloop.player.data.SideImageFit
 import org.screenloop.player.data.SideImageSlot
@@ -337,6 +339,7 @@ class MainActivity : ComponentActivity() {
                                 pin = pinState.pin,
                                 pinSecondsLeft = pinSecondsLeft,
                                 pairingMode = pairingMode,
+                                pairedClients = clients,
                             )
                         }
 
@@ -457,6 +460,7 @@ private fun StandbyPairingScreen(
     pin: String,
     pinSecondsLeft: Long,
     pairingMode: Boolean,
+    pairedClients: List<PairedClient>,
 ) {
     val endpointUrl = ipAddress?.let {
         ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
@@ -471,6 +475,10 @@ private fun StandbyPairingScreen(
     }
     val colors = MaterialTheme.colorScheme
     val cardShape = MaterialTheme.shapes.extraLargeIncreased
+    val linkedClientNames = pairedClients
+        .map { it.deviceName.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
 
     BoxWithConstraints(
         modifier = Modifier
@@ -493,6 +501,75 @@ private fun StandbyPairingScreen(
             .widthIn(max = 1040.dp)
             .heightIn(max = availableHeight)
             .fillMaxWidth()
+
+        if (!pairingMode && linkedClientNames.isNotEmpty()) {
+            Surface(
+                modifier = cardModifier,
+                color = colors.surfaceContainerHigh,
+                shape = cardShape,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding((30 * scale).dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy((14 * scale).dp),
+                ) {
+                    StandbyBadge(scale)
+                    Text(
+                        text = deviceName,
+                        color = colors.onSurface,
+                        style = MaterialTheme.typography.headlineMedium.scaled(scale),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Surface(
+                        color = colors.primaryContainer,
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = (18 * scale).dp,
+                                vertical = (12 * scale).dp,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Link,
+                                contentDescription = null,
+                                tint = colors.onPrimaryContainer,
+                                modifier = Modifier.size((22 * scale).dp),
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.standby_linked_to,
+                                    linkedClientNames.joinToString(", "),
+                                ),
+                                color = colors.onPrimaryContainer,
+                                style = MaterialTheme.typography.titleMedium.scaled(scale),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.standby_no_videos),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge.scaled(scale),
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = stringResource(R.string.standby_linked_manage_hint),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium.scaled(scale),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            return@BoxWithConstraints
+        }
 
         if (!pairingMode) {
             Surface(

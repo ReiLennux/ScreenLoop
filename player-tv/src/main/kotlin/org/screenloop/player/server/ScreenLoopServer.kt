@@ -284,6 +284,16 @@ class ScreenLoopServer(
                     call.respond(playerController.currentStatus())
                 }
 
+                post("/api/unpair") {
+                    val token = call.request.header(HttpHeaders.Authorization)
+                        ?.removePrefix("Bearer ")
+                        ?.trim()
+                    if (!call.requireAuthorized()) return@post
+                    val revoked = configStore.revokeClientByToken(token)
+                    logger.info("Auth", "Controller unpair request (revoked=$revoked)")
+                    call.respond(HttpStatusCode.OK, mapOf("revoked" to revoked))
+                }
+
                 post("/api/player/{action}") {
                     if (!call.requireAuthorized()) return@post
                     val action = call.parameters["action"].orEmpty()

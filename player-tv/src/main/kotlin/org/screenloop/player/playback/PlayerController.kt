@@ -264,8 +264,17 @@ class PlayerController(
         val exo = player
         val idx = exo?.currentMediaItemIndex ?: -1
         val currentItem = if (idx in activeItems.indices) activeItems[idx] else null
+        // ExoPlayer actualiza playbackInfo de forma asíncrona, pero playWhenReady
+        // y userPaused cambian al instante. Basar aquí el estado evita que la
+        // respuesta de pause/play devuelva el valor anterior y desincronice el botón.
+        val isPlaying = exo != null &&
+            inForeground &&
+            !userPaused &&
+            exo.playWhenReady &&
+            exo.playbackState != Player.STATE_IDLE &&
+            exo.playbackState != Player.STATE_ENDED
         val next = PlayerStatusResponse(
-            isPlaying = exo?.isPlaying == true,
+            isPlaying = isPlaying,
             currentItemId = currentItem?.id,
             currentTitle = currentItem?.title,
             positionMs = exo?.currentPosition?.coerceAtLeast(0L) ?: 0L,
