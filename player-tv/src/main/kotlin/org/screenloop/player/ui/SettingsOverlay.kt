@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -16,8 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +59,7 @@ import org.screenloop.player.data.SideImageSlot
 import org.screenloop.player.data.VideoDisplayMode
 import org.screenloop.player.ui.components.SettingsSectionCard
 import org.screenloop.player.ui.components.TvActionButton
+import org.screenloop.player.ui.components.TvActionFlow
 import org.screenloop.player.ui.components.TvButtonSize
 import org.screenloop.player.ui.components.TvButtonVariant
 import org.screenloop.player.ui.components.TvCardVariant
@@ -81,9 +81,10 @@ private enum class SettingsSection {
 }
 
 /**
- * Ajustes y diagnóstico navegables con D-pad. Un solo layout para TV y móvil
- * en horizontal: lista de secciones a la izquierda y contenido con un único
- * scroll a la derecha. Márgenes seguros simétricos del 5% del lado menor.
+ * Ajustes y diagnóstico navegables con D-pad. El layout se adapta al ancho:
+ * dos paneles desde 840 dp (secciones a la izquierda, contenido con scroll a
+ * la derecha) y una columna con pestañas arriba en anchos menores. Los
+ * márgenes seguros son simétricos, del 5% del lado menor.
  */
 @Composable
 fun SettingsOverlay(
@@ -113,8 +114,67 @@ fun SettingsOverlay(
     onClearLogs: () -> Unit,
     onClose: () -> Unit,
 ) {
+    SettingsOverlayContent(
+        deviceName = deviceName,
+        ipAddress = ipAddress,
+        pinState = pinState,
+        pairedClients = pairedClients,
+        playerStatus = playerStatus,
+        freeSpaceBytes = freeSpaceBytes,
+        totalSpaceBytes = totalSpaceBytes,
+        playlistCount = playlistCount,
+        logs = logs,
+        pairingMode = pairingMode,
+        displayMode = displayMode,
+        sideImages = sideImages,
+        sideImageScale = sideImageScale,
+        sideImageFit = sideImageFit,
+        onSelectDisplayMode = onSelectDisplayMode,
+        onPickSideImage = onPickSideImage,
+        onClearSideImage = onClearSideImage,
+        onChangeSideImageScale = onChangeSideImageScale,
+        onSelectSideImageFit = onSelectSideImageFit,
+        onTogglePairingMode = onTogglePairingMode,
+        onSaveDeviceName = onSaveDeviceName,
+        onRegeneratePin = onRegeneratePin,
+        onRevokeClient = onRevokeClient,
+        onClearLogs = onClearLogs,
+        onClose = onClose,
+        initialSection = SettingsSection.CONNECTION,
+    )
+}
+
+@Composable
+private fun SettingsOverlayContent(
+    deviceName: String,
+    ipAddress: String?,
+    pinState: PinState,
+    pairedClients: List<PairedClient>,
+    playerStatus: PlayerStatusResponse,
+    freeSpaceBytes: Long,
+    totalSpaceBytes: Long,
+    playlistCount: Int,
+    logs: List<String>,
+    pairingMode: Boolean,
+    displayMode: VideoDisplayMode,
+    sideImages: Map<SideImageSlot, String>,
+    sideImageScale: Float,
+    sideImageFit: SideImageFit,
+    onSelectDisplayMode: (VideoDisplayMode) -> Unit,
+    onPickSideImage: (SideImageSlot) -> Unit,
+    onClearSideImage: (SideImageSlot) -> Unit,
+    onChangeSideImageScale: (Float) -> Unit,
+    onSelectSideImageFit: (SideImageFit) -> Unit,
+    onTogglePairingMode: (Boolean) -> Unit,
+    onSaveDeviceName: (String) -> Unit,
+    onRegeneratePin: () -> Unit,
+    onRevokeClient: (String) -> Unit,
+    onClearLogs: () -> Unit,
+    onClose: () -> Unit,
+    initialSection: SettingsSection,
+) {
     var editedName by remember(deviceName) { mutableStateOf(deviceName) }
-    var selectedSection by remember { mutableStateOf(SettingsSection.CONNECTION) }
+    var selectedSection by remember(initialSection) { mutableStateOf(initialSection) }
     var pinSecondsLeft by remember(pinState.expiresAtEpochMs) { mutableStateOf(0L) }
     val initialContentFocusRequester = remember { FocusRequester() }
 
@@ -153,7 +213,54 @@ fun SettingsOverlay(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val twoPane = maxWidth >= 840.dp
         val safePadding = (minOf(maxWidth.value, maxHeight.value) * 0.05f).dp
+        val sectionPanel: @Composable (Modifier) -> Unit = { panelModifier ->
+            Column(
+                modifier = panelModifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(2.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (selectedSection) {
+                    SettingsSection.CONNECTION -> ConnectionSection(
+                        endpointUrl = endpointUrl,
+                        qrImage = qrImage,
+                        pinState = pinState,
+                        pinSecondsLeft = pinSecondsLeft,
+                        pairingMode = pairingMode,
+                        initialFocusRequester = initialContentFocusRequester,
+                        onTogglePairingMode = onTogglePairingMode,
+                        onRegeneratePin = onRegeneratePin,
+                    )
+                    SettingsSection.DISPLAY -> DisplaySection(
+                        deviceName = deviceName,
+                        editedName = editedName,
+                        onEditedNameChange = { editedName = it },
+                        displayMode = displayMode,
+                        sideImages = sideImages,
+                        sideImageScale = sideImageScale,
+                        sideImageFit = sideImageFit,
+                        onSelectDisplayMode = onSelectDisplayMode,
+                        onPickSideImage = onPickSideImage,
+                        onClearSideImage = onClearSideImage,
+                        onChangeSideImageScale = onChangeSideImageScale,
+                        onSelectSideImageFit = onSelectSideImageFit,
+                        onSaveDeviceName = { onSaveDeviceName(editedName.trim()) },
+                    )
+                    SettingsSection.CLIENTS -> ClientsSection(
+                        pairedClients = pairedClients,
+                        onRevokeClient = onRevokeClient,
+                    )
+                    SettingsSection.DIAGNOSTICS -> DiagnosticsSection(
+                        logs = logs,
+                        lastError = playerStatus.lastError,
+                        onClearLogs = onClearLogs,
+                    )
+                }
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -199,75 +306,75 @@ fun SettingsOverlay(
                 )
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Column(
+            if (twoPane) {
+                Row(
                     modifier = Modifier
-                        .width(210.dp)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    SettingsSection.entries.forEach { section ->
-                        val selected = section == selectedSection
-                        TvActionButton(
-                            label = sectionLabel(section),
-                            icon = sectionIcon(section),
-                            variant = if (selected) TvButtonVariant.Tonal else TvButtonVariant.Outlined,
-                            modifier = Modifier.fillMaxWidth(),
-                            alignStart = true,
-                            onClick = { selectedSection = section },
-                        )
+                    Column(
+                        modifier = Modifier
+                            .weight(0.28f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SettingsSection.entries.forEach { section ->
+                            val selected = section == selectedSection
+                            TvActionButton(
+                                label = sectionLabel(section),
+                                icon = sectionIcon(section),
+                                variant = if (selected) {
+                                    TvButtonVariant.Tonal
+                                } else {
+                                    TvButtonVariant.Outlined
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                alignStart = true,
+                                onClick = { selectedSection = section },
+                            )
+                        }
                     }
-                }
 
+                    sectionPanel(
+                        Modifier
+                            .weight(0.72f)
+                            .fillMaxHeight(),
+                    )
+                }
+            } else {
                 Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .padding(2.dp),
+                        .fillMaxWidth()
+                        .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    when (selectedSection) {
-                        SettingsSection.CONNECTION -> ConnectionSection(
-                            endpointUrl = endpointUrl,
-                            qrImage = qrImage,
-                            pinState = pinState,
-                            pinSecondsLeft = pinSecondsLeft,
-                            pairingMode = pairingMode,
-                            initialFocusRequester = initialContentFocusRequester,
-                            onTogglePairingMode = onTogglePairingMode,
-                            onRegeneratePin = onRegeneratePin,
-                        )
-                        SettingsSection.DISPLAY -> DisplaySection(
-                            deviceName = deviceName,
-                            editedName = editedName,
-                            onEditedNameChange = { editedName = it },
-                            displayMode = displayMode,
-                            sideImages = sideImages,
-                            sideImageScale = sideImageScale,
-                            sideImageFit = sideImageFit,
-                            onSelectDisplayMode = onSelectDisplayMode,
-                            onPickSideImage = onPickSideImage,
-                            onClearSideImage = onClearSideImage,
-                            onChangeSideImageScale = onChangeSideImageScale,
-                            onSelectSideImageFit = onSelectSideImageFit,
-                            onSaveDeviceName = { onSaveDeviceName(editedName.trim()) },
-                        )
-                        SettingsSection.CLIENTS -> ClientsSection(
-                            pairedClients = pairedClients,
-                            onRevokeClient = onRevokeClient,
-                        )
-                        SettingsSection.DIAGNOSTICS -> DiagnosticsSection(
-                            logs = logs,
-                            lastError = playerStatus.lastError,
-                            onClearLogs = onClearLogs,
-                        )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SettingsSection.entries.forEach { section ->
+                            val selected = section == selectedSection
+                            TvActionButton(
+                                label = sectionLabel(section),
+                                icon = sectionIcon(section),
+                                variant = if (selected) {
+                                    TvButtonVariant.Tonal
+                                } else {
+                                    TvButtonVariant.Outlined
+                                },
+                                size = TvButtonSize.Compact,
+                                onClick = { selectedSection = section },
+                            )
+                        }
                     }
+
+                    sectionPanel(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
                 }
             }
         }
@@ -308,98 +415,46 @@ private fun ConnectionSection(
             title = stringResource(R.string.settings_qr_title),
             icon = Icons.Default.Link,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val qrModifier = Modifier
-                    .height(148.dp)
-                    .aspectRatio(1f)
-                if (qrImage != null) {
-                    Surface(
-                        modifier = qrModifier,
-                        color = colors.inverseSurface,
-                        shape = MaterialTheme.shapes.large,
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                if (maxWidth < 480.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Image(
-                            bitmap = qrImage,
-                            contentDescription = stringResource(R.string.cd_qr_connection),
+                        ConnectionQrCode(
+                            qrImage = qrImage,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(8.dp),
+                                .widthIn(max = 200.dp)
+                                .fillMaxWidth(),
+                        )
+                        ConnectionData(
+                            endpointUrl = endpointUrl,
+                            pinState = pinState,
+                            pinSecondsLeft = pinSecondsLeft,
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 } else {
-                    Surface(
-                        modifier = qrModifier,
-                        color = colors.surface,
-                        shape = MaterialTheme.shapes.large,
-                        border = BorderStroke(1.dp, colors.outlineVariant),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_no_wifi),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
+                        ConnectionQrCode(
+                            qrImage = qrImage,
+                            modifier = Modifier.weight(0.34f),
+                        )
+                        ConnectionData(
+                            endpointUrl = endpointUrl,
+                            pinState = pinState,
+                            pinSecondsLeft = pinSecondsLeft,
+                            modifier = Modifier.weight(0.66f),
+                        )
                     }
                 }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_local_address),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
-                    )
-                    Text(
-                        text = endpointUrl,
-                        style = MaterialTheme.typography.monoTitleMedium,
-                        color = colors.primary,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.settings_pairing_pin),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant,
-                    )
-                    TvPinDisplay(pin = pinState.pin)
-                    Text(
-                        text = stringResource(
-                            R.string.settings_pin_expires,
-                            pinSecondsLeft / 60,
-                            pinSecondsLeft % 60,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.settings_attempts_left,
-                            pinState.remainingAttempts,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            TvActionFlow(modifier = Modifier.fillMaxWidth()) {
                 TvActionButton(
                     label = stringResource(R.string.action_generate_pin),
                     variant = TvButtonVariant.Tonal,
@@ -455,6 +510,103 @@ private fun ConnectionSection(
 }
 
 @Composable
+private fun ConnectionQrCode(
+    qrImage: ImageBitmap?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val qrModifier = modifier.aspectRatio(1f)
+    if (qrImage != null) {
+        Surface(
+            modifier = qrModifier,
+            color = colors.inverseSurface,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Image(
+                bitmap = qrImage,
+                contentDescription = stringResource(R.string.cd_qr_connection),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+            )
+        }
+    } else {
+        Surface(
+            modifier = qrModifier,
+            color = colors.surface,
+            shape = MaterialTheme.shapes.large,
+            border = BorderStroke(1.dp, colors.outlineVariant),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_no_wifi),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectionData(
+    endpointUrl: String,
+    pinState: PinState,
+    pinSecondsLeft: Long,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.settings_local_address),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+        )
+        Text(
+            text = endpointUrl,
+            style = MaterialTheme.typography.monoTitleMedium,
+            color = colors.primary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.settings_pairing_pin),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+        )
+        TvPinDisplay(pin = pinState.pin)
+        Text(
+            text = stringResource(
+                R.string.settings_pin_expires,
+                pinSecondsLeft / 60,
+                pinSecondsLeft % 60,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(
+                R.string.settings_attempts_left,
+                pinState.remainingAttempts,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun DisplaySection(
     deviceName: String,
     editedName: String,
@@ -497,7 +649,7 @@ private fun DisplaySection(
                 title = stringResource(R.string.side_left),
                 supportingText = leftPath?.substringAfterLast('/')?.takeIf { it.isNotEmpty() },
                 action = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TvActionFlow {
                         TvActionButton(
                             label = stringResource(
                                 if (leftPath != null) R.string.action_change_left
@@ -523,7 +675,7 @@ private fun DisplaySection(
                 title = stringResource(R.string.side_right),
                 supportingText = rightPath?.substringAfterLast('/')?.takeIf { it.isNotEmpty() },
                 action = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TvActionFlow {
                         TvActionButton(
                             label = stringResource(
                                 if (rightPath != null) R.string.action_change_right
@@ -552,7 +704,7 @@ private fun DisplaySection(
                     (sideImageScale * 100).toInt(),
                 ),
                 action = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TvActionFlow {
                         TvActionButton(
                             label = "−",
                             variant = TvButtonVariant.Outlined,
@@ -728,12 +880,13 @@ private fun formatBytes(bytes: Long): String {
     }
 }
 
-@Preview(name = "Ajustes 960x540", widthDp = 960, heightDp = 540, showBackground = true)
-@Preview(name = "Ajustes 870x390", widthDp = 870, heightDp = 390, showBackground = true)
 @Composable
-private fun SettingsOverlayPreview() {
+private fun SettingsPreviewContent(
+    initialSection: SettingsSection,
+    withVideo: Boolean,
+) {
     PlayerTheme {
-        SettingsOverlay(
+        SettingsOverlayContent(
             deviceName = "ScreenLoop TV",
             ipAddress = "192.168.1.50",
             pinState = PinState(
@@ -748,17 +901,24 @@ private fun SettingsOverlayPreview() {
                     pairedAtEpochMs = 0L,
                 ),
             ),
-            playerStatus = PlayerStatusResponse(isPlaying = true),
+            playerStatus = PlayerStatusResponse(isPlaying = withVideo),
             freeSpaceBytes = 2L * 1024L * 1024L * 1024L,
             totalSpaceBytes = 8L * 1024L * 1024L * 1024L,
-            playlistCount = 3,
+            playlistCount = if (withVideo) 3 else 0,
             logs = listOf(
                 "2026-12-19 10:00:00 [INFO/Server] Servidor iniciado",
                 "2026-12-19 10:01:00 [INFO/Player] Reproduciendo video",
             ),
             pairingMode = true,
             displayMode = VideoDisplayMode.AMBIENT,
-            sideImages = emptyMap(),
+            sideImages = if (withVideo) {
+                mapOf(
+                    SideImageSlot.LEFT to "/storage/emulated/0/Download/izquierda.png",
+                    SideImageSlot.RIGHT to "/storage/emulated/0/Download/derecha.png",
+                )
+            } else {
+                emptyMap()
+            },
             sideImageScale = 1f,
             sideImageFit = SideImageFit.FIT,
             onSelectDisplayMode = {},
@@ -772,6 +932,39 @@ private fun SettingsOverlayPreview() {
             onRevokeClient = {},
             onClearLogs = {},
             onClose = {},
+            initialSection = initialSection,
         )
     }
+}
+
+@Preview(name = "Ajustes 960x540", widthDp = 960, heightDp = 540, showBackground = true)
+@Preview(name = "Ajustes 870x390", widthDp = 870, heightDp = 390, showBackground = true)
+@Composable
+private fun SettingsOverlayPreview() {
+    SettingsPreviewContent(
+        initialSection = SettingsSection.CONNECTION,
+        withVideo = true,
+    )
+}
+
+@Preview(name = "Pantalla con video 960x540", widthDp = 960, heightDp = 540, showBackground = true)
+@Preview(name = "Pantalla con video 640x360", widthDp = 640, heightDp = 360, showBackground = true)
+@Preview(name = "Pantalla con video 360x640", widthDp = 360, heightDp = 640, showBackground = true)
+@Composable
+private fun SettingsDisplayWithVideoPreview() {
+    SettingsPreviewContent(
+        initialSection = SettingsSection.DISPLAY,
+        withVideo = true,
+    )
+}
+
+@Preview(name = "Pantalla sin video 960x540", widthDp = 960, heightDp = 540, showBackground = true)
+@Preview(name = "Pantalla sin video 640x360", widthDp = 640, heightDp = 360, showBackground = true)
+@Preview(name = "Pantalla sin video 360x640", widthDp = 360, heightDp = 640, showBackground = true)
+@Composable
+private fun SettingsDisplayWithoutVideoPreview() {
+    SettingsPreviewContent(
+        initialSection = SettingsSection.DISPLAY,
+        withVideo = false,
+    )
 }
