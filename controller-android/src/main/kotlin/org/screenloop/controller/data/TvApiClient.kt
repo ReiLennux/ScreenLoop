@@ -107,6 +107,23 @@ class TvApiClient(
         }
 
     /**
+     * Revoca en la TV el token de este teléfono. Si la TV no está accesible,
+     * el controlador igualmente olvida la pantalla en local.
+     */
+    suspend fun unpair(screen: SavedScreen) = withContext(Dispatchers.IO) {
+        val client = httpClient.newBuilder()
+            .callTimeout(5, TimeUnit.SECONDS)
+            .build()
+        val emptyBody = ByteArray(0).toRequestBody(null)
+        val request = authorizedBuilder(screen, "/api/unpair").post(emptyBody).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw parseError(response.code, response.body?.string().orEmpty())
+            }
+        }
+    }
+
+    /**
      * Streams a video in resumable 4 MiB chunks. Queries `/api/videos/{id}/status` first
      * so interrupted uploads continue from the last persisted byte on the TV.
      */

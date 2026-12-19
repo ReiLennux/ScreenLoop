@@ -11,12 +11,15 @@ import androidx.work.WorkManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.screenloop.controller.R
 import org.screenloop.controller.data.DiscoveredTv
 import org.screenloop.controller.data.NsdDiscoveryManager
@@ -104,6 +107,9 @@ class ControllerViewModel @Inject constructor(
     val uploadState: StateFlow<UploadProgressUi?> = _uploadState.asStateFlow()
 
     private var uploadObserverJob: Job? = null
+    private var statusPollJob: Job? = null
+    private var playerActionVersion: Long = 0L
+    private val playerActionMutex = Mutex()
     private val latestUploadWorkIds = mutableMapOf<String, UUID>()
     private val uploadTitles = mutableMapOf<UUID, String>()
     private var lastHandledWorkId: UUID? = null
@@ -112,6 +118,25 @@ class ControllerViewModel @Inject constructor(
     fun startDiscovery() = nsdDiscoveryManager.startDiscovery()
 
     fun stopDiscovery() = nsdDiscoveryManager.stopDiscovery()
+
+    /**
+     * La Activity avisa al volver a primer plano para reanudar descubrimiento,
+     * refrescar la pantalla abierta y reanudar el sondeo de estado del player.
+     */
+    fun onHostStarted() {
+        startDiscovery()
+        val current = _detailState.value
+        if (current != null) {
+            startStatusPolling(current.screen.deviceId)
+            refreshDetail(showLoading = false)
+        }
+    }
+
+    /** Detiene el sondeo mientras la app queda en segundo plano. */
+    fun onHostStopped() {
+        stopDiscovery()
+        stopStatusPolling()
+    }
 
     /**
      * Única puerta de entrada de los formularios de conexión.
@@ -238,44 +263,65 @@ class ControllerViewModel @Inject constructor(
     fun selectScreen(screen: SavedScreen) {
         _detailState.value = ScreenDetailUiState(screen = screen, status = Response.Loading)
         observeUploadsForScreen(screen.deviceId)
+        startStatusPolling(screen.deviceId)
         refreshDetail()
     }
 
     fun closeDetail() {
         uploadObserverJob?.cancel()
+        stopStatusPolling()
         _detailState.value = null
         _uploadState.value = null
     }
 
     fun removeSavedScreen(deviceId: String) {
+        val screen = screenRepository.getScreen(deviceId)
         screenRepository.removeScreen(deviceId)
         if (_detailState.value?.screen?.deviceId == deviceId) {
             closeDetail()
         }
+        if (screen != null) {
+            // La TV conserva el token hasta que se lo revocamos; si falla la red
+            // igualmente queda olvidada en el teléfono.
+            viewModelScope.launch {
+                runCatching { apiClient.unpair(screen) }
+            }
+        }
     }
 
-    fun refreshDetail() {
+    fun refreshDetail(showLoading: Boolean = true) {
         val current = _detailState.value ?: return
-        viewModelScope.launch {
+        val actionVersionAtStart = playerActionVersion
+        if (showLoading) {
             _detailState.value = current.copy(status = Response.Loading)
+        }
+        viewModelScope.launch {
             try {
                 val info = apiClient.getInfo(current.screen.host, current.screen.port)
                 val playlist = apiClient.getPlaylist(current.screen)
                 val status = apiClient.getPlayerStatus(current.screen)
-                val updatedScreen = current.screen.copy(
+                val latest = _detailState.value ?: return@launch
+                if (latest.screen.deviceId != current.screen.deviceId) return@launch
+                val updatedScreen = latest.screen.copy(
                     name = info.deviceName,
                     lastConnectedEpochMs = System.currentTimeMillis(),
                 )
                 screenRepository.upsertScreen(updatedScreen)
-                _detailState.value = ScreenDetailUiState(
+                _detailState.value = latest.copy(
                     screen = updatedScreen,
                     info = info,
-                    playerStatus = status,
+                    playerStatus = if (playerActionVersion == actionVersionAtStart) {
+                        status
+                    } else {
+                        latest.playerStatus
+                    },
                     playlistItems = playlist.items,
                     status = Response.Success(Unit),
                 )
             } catch (e: Exception) {
-                _detailState.value = current.copy(
+                val latest = _detailState.value ?: return@launch
+                if (latest.screen.deviceId != current.screen.deviceId) return@launch
+                _detailState.value = latest.copy(
                     status = Response.Error(
                         message = e.message
                             ?: context.getString(R.string.error_no_connection, current.screen.name),
@@ -288,22 +334,79 @@ class ControllerViewModel @Inject constructor(
 
     fun sendPlayerAction(action: String) {
         val current = _detailState.value ?: return
+        val optimisticPlaying = when (action.lowercase()) {
+            ScreenLoopProtocol.ACTION_PLAY -> true
+            ScreenLoopProtocol.ACTION_PAUSE -> false
+            else -> null
+        }
+        if (optimisticPlaying != null && current.playerStatus != null) {
+            _detailState.value = current.copy(
+                playerStatus = current.playerStatus.copy(isPlaying = optimisticPlaying),
+            )
+        }
+        val actionVersion = ++playerActionVersion
         viewModelScope.launch {
             try {
-                val status = apiClient.sendPlayerAction(current.screen, action)
-                _detailState.value = _detailState.value?.copy(
+                val status = playerActionMutex.withLock {
+                    apiClient.sendPlayerAction(current.screen, action)
+                }
+                if (actionVersion != playerActionVersion) return@launch
+                val latest = _detailState.value ?: return@launch
+                if (latest.screen.deviceId != current.screen.deviceId) return@launch
+                _detailState.value = latest.copy(
                     playerStatus = status,
                     status = Response.Idle,
                 )
             } catch (e: Exception) {
-                _detailState.value = _detailState.value?.copy(
+                if (actionVersion != playerActionVersion) return@launch
+                val latest = _detailState.value ?: return@launch
+                if (latest.screen.deviceId != current.screen.deviceId) return@launch
+                _detailState.value = latest.copy(
                     status = Response.Error(
                         e.message ?: context.getString(R.string.error_command_failed),
                         e,
                     ),
                 )
+                if (optimisticPlaying != null) {
+                    val refreshed = runCatching {
+                        apiClient.getPlayerStatus(current.screen)
+                    }.getOrNull()
+                    if (refreshed != null && actionVersion == playerActionVersion) {
+                        val after = _detailState.value ?: return@launch
+                        if (after.screen.deviceId == current.screen.deviceId) {
+                            _detailState.value = after.copy(playerStatus = refreshed)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private fun startStatusPolling(deviceId: String) {
+        statusPollJob?.cancel()
+        statusPollJob = viewModelScope.launch {
+            while (true) {
+                delay(STATUS_POLL_INTERVAL_MS)
+                val current = _detailState.value ?: return@launch
+                if (current.screen.deviceId != deviceId) return@launch
+                val versionAtStart = playerActionVersion
+                try {
+                    val status = apiClient.getPlayerStatus(current.screen)
+                    val latest = _detailState.value ?: return@launch
+                    if (latest.screen.deviceId != deviceId) return@launch
+                    if (playerActionVersion == versionAtStart) {
+                        _detailState.value = latest.copy(playerStatus = status)
+                    }
+                } catch (_: Exception) {
+                    // El sondeo es best-effort; las acciones muestran sus errores.
+                }
+            }
+        }
+    }
+
+    private fun stopStatusPolling() {
+        statusPollJob?.cancel()
+        statusPollJob = null
     }
 
     fun togglePlaylistItem(itemId: String) {
@@ -471,4 +574,8 @@ class ControllerViewModel @Inject constructor(
     }
 
     private fun uploadTag(deviceId: String) = "upload_screen_$deviceId"
+
+    private companion object {
+        const val STATUS_POLL_INTERVAL_MS = 2_000L
+    }
 }
