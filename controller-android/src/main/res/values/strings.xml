@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">ScreenLoop Control</string>
     <string name="upload_channel_name">Subida de videos</string>
+    <string name="validation_address_invalid">Dirección no válida</string>
+    <string name="validation_pin_invalid">El PIN debe tener 6 dígitos</string>
 </resources>
