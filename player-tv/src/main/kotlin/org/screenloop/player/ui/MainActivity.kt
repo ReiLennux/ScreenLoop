@@ -46,9 +46,15 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import org.screenloop.player.R
-import org.screenloop.player.ScreenLoopApp
+import org.screenloop.player.data.AppLogger
+import org.screenloop.player.data.DeviceConfigStore
+import org.screenloop.player.data.MediaStorageManager
+import org.screenloop.player.data.PlaylistRepository
+import org.screenloop.player.playback.PlayerController
 import org.screenloop.player.service.SignageService
 import org.screenloop.player.ui.theme.PlayerTheme
 import org.screenloop.shared.ScreenLoopProtocol
@@ -58,7 +64,23 @@ import org.screenloop.shared.ScreenLoopProtocol
  * Keeps the screen awake 24/7, hides system bars, and opens SettingsOverlay
  * when Menu / OK / Enter is pressed on the remote.
  */
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var playerController: PlayerController
+
+    @Inject
+    lateinit var configStore: DeviceConfigStore
+
+    @Inject
+    lateinit var playlistRepository: PlaylistRepository
+
+    @Inject
+    lateinit var storageManager: MediaStorageManager
+
+    @Inject
+    lateinit var logger: AppLogger
 
     private var showSettings by mutableStateOf(false)
     private var playerView: PlayerView? = null
@@ -69,16 +91,15 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         hideSystemBars()
 
-        val app = application as ScreenLoopApp
         SignageService.start(this)
-        val player = app.playerController.start()
-        app.configStore.getOrRefreshActivePin()
+        val player = playerController.start()
+        configStore.getOrRefreshActivePin()
 
         setContent {
             PlayerTheme {
-                val deviceName by app.configStore.deviceName.collectAsState()
-                val pinState by app.configStore.pinState.collectAsState()
-                val pairingMode by app.configStore.pairingMode.collectAsState()
+                val deviceName by configStore.deviceName.collectAsState()
+                val pinState by configStore.pinState.collectAsState()
+                val pairingMode by configStore.pairingMode.collectAsState()
                 var pinSecondsLeft by remember(pinState.expiresAtEpochMs) { mutableStateOf(0L) }
                 LaunchedEffect(pinState.expiresAtEpochMs) {
                     while (true) {
@@ -87,11 +108,11 @@ class MainActivity : ComponentActivity() {
                         delay(1000L)
                     }
                 }
-                val clients by app.configStore.pairedClients.collectAsState()
-                val playlist by app.playlistRepository.playlist.collectAsState()
-                val playerStatus by app.playerController.status.collectAsState()
-                val videoSize by app.playerController.videoSize.collectAsState()
-                val logs by app.logger.recentLogs.collectAsState()
+                val clients by configStore.pairedClients.collectAsState()
+                val playlist by playlistRepository.playlist.collectAsState()
+                val playerStatus by playerController.status.collectAsState()
+                val videoSize by playerController.videoSize.collectAsState()
+                val logs by logger.recentLogs.collectAsState()
                 val ipAddress = remember(showSettings, playlist.version) {
                     QrCodeGenerator.getLocalIpv4Address()
                 }
@@ -103,7 +124,7 @@ class MainActivity : ComponentActivity() {
                         .background(Color.Black)
                         .clickable {
                             if (!showSettings) {
-                                app.configStore.getOrRefreshActivePin()
+                                configStore.getOrRefreshActivePin()
                                 showSettings = true
                             }
                         },
@@ -157,16 +178,16 @@ class MainActivity : ComponentActivity() {
                             pinState = pinState,
                             pairedClients = clients,
                             playerStatus = playerStatus,
-                            freeSpaceBytes = app.storageManager.getFreeSpaceBytes(),
-                            totalSpaceBytes = app.storageManager.getTotalSpaceBytes(),
+                            freeSpaceBytes = storageManager.getFreeSpaceBytes(),
+                            totalSpaceBytes = storageManager.getTotalSpaceBytes(),
                             playlistCount = playlist.items.size,
                             logs = logs,
                             pairingMode = pairingMode,
-                            onTogglePairingMode = { app.configStore.setPairingMode(it) },
-                            onSaveDeviceName = { app.configStore.setDeviceName(it) },
-                            onRegeneratePin = { app.configStore.regeneratePin() },
-                            onRevokeClient = { app.configStore.revokeClient(it) },
-                            onClearLogs = { app.logger.clear() },
+                            onTogglePairingMode = { configStore.setPairingMode(it) },
+                            onSaveDeviceName = { configStore.setDeviceName(it) },
+                            onRegeneratePin = { configStore.regeneratePin() },
+                            onRevokeClient = { configStore.revokeClient(it) },
+                            onClearLogs = { logger.clear() },
                             onClose = { showSettings = false },
                         )
                     }
@@ -177,36 +198,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        val app = application as ScreenLoopApp
-        val player = app.playerController.start()
+        val player = playerController.start()
         playerView?.let { view ->
             if (view.player !== player) {
                 view.player = player
             }
         }
-        app.playerController.onForegroundChanged(true)
+        playerController.onForegroundChanged(true)
     }
 
     override fun onResume() {
         super.onResume()
         hideSystemBars()
-        (application as ScreenLoopApp).playerController.onForegroundChanged(true)
+        playerController.onForegroundChanged(true)
     }
 
     override fun onPause() {
-        (application as ScreenLoopApp).playerController.onForegroundChanged(false)
+        playerController.onForegroundChanged(false)
         super.onPause()
     }
 
     override fun onStop() {
-        (application as ScreenLoopApp).playerController.onForegroundChanged(false)
+        playerController.onForegroundChanged(false)
         super.onStop()
     }
 
     override fun onDestroy() {
         playerView?.player = null
         playerView = null
-        (application as ScreenLoopApp).playerController.release()
+        playerController.release()
         super.onDestroy()
     }
 
@@ -217,7 +237,7 @@ class MainActivity : ComponentActivity() {
                     keyCode == KeyEvent.KEYCODE_ENTER
                 )
         ) {
-            (application as ScreenLoopApp).configStore.getOrRefreshActivePin()
+            configStore.getOrRefreshActivePin()
             showSettings = true
             return true
         }

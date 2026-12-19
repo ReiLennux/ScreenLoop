@@ -11,6 +11,8 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,7 +20,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.screenloop.player.R
-import org.screenloop.player.ScreenLoopApp
+import org.screenloop.player.data.AppLogger
+import org.screenloop.player.data.DeviceConfigStore
+import org.screenloop.player.data.MediaStorageManager
+import org.screenloop.player.data.PlaylistRepository
+import org.screenloop.player.playback.PlayerController
 import org.screenloop.player.server.NsdBroadcaster
 import org.screenloop.player.server.ScreenLoopServer
 import org.screenloop.player.ui.MainActivity
@@ -28,7 +34,23 @@ import org.screenloop.shared.ScreenLoopProtocol
  * Persistent Foreground Service hosting the embedded Ktor HTTP server and mDNS
  * announcement so Fire OS does not terminate remote management in the background.
  */
+@AndroidEntryPoint
 class SignageService : Service() {
+
+    @Inject
+    lateinit var logger: AppLogger
+
+    @Inject
+    lateinit var configStore: DeviceConfigStore
+
+    @Inject
+    lateinit var storageManager: MediaStorageManager
+
+    @Inject
+    lateinit var playlistRepository: PlaylistRepository
+
+    @Inject
+    lateinit var playerController: PlayerController
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var server: ScreenLoopServer? = null
@@ -49,20 +71,19 @@ class SignageService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        val app = application as ScreenLoopApp
         server = ScreenLoopServer(
             port = ScreenLoopProtocol.DEFAULT_PORT,
-            configStore = app.configStore,
-            storageManager = app.storageManager,
-            playlistRepository = app.playlistRepository,
-            playerController = app.playerController,
-            logger = app.logger,
+            configStore = configStore,
+            storageManager = storageManager,
+            playlistRepository = playlistRepository,
+            playerController = playerController,
+            logger = logger,
         ).also { it.start() }
 
-        val nsd = NsdBroadcaster(this, app.logger)
+        val nsd = NsdBroadcaster(this, logger)
         nsdBroadcaster = nsd
         nameObserverJob = scope.launch {
-            app.configStore.deviceName.collect { name ->
+            configStore.deviceName.collect { name ->
                 nsd.start(serviceName = name, port = ScreenLoopProtocol.DEFAULT_PORT)
             }
         }

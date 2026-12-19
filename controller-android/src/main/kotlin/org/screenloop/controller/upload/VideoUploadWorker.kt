@@ -10,14 +10,18 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import org.screenloop.controller.ControllerApp
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedInject
 import org.screenloop.controller.R
 import org.screenloop.controller.data.ApiException
+import org.screenloop.controller.data.ScreenRepository
+import org.screenloop.controller.data.TvApiClient
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -26,10 +30,16 @@ import java.util.UUID
 /**
  * WorkManager worker running in the foreground to stream selected videos to a Fire TV
  * in resumable 4 MiB chunks with SHA-256 verification.
+ *
+ * Hilt crea la instancia con el repositorio de pantallas y el cliente de la API
+ * inyectados desde `di/AppModule`.
  */
-class VideoUploadWorker(
-    appContext: Context,
-    params: WorkerParameters,
+@HiltWorker
+class VideoUploadWorker @AssistedInject constructor(
+    @Assisted appContext: Context,
+    @Assisted params: WorkerParameters,
+    private val screenRepository: ScreenRepository,
+    private val apiClient: TvApiClient,
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
@@ -39,8 +49,7 @@ class VideoUploadWorker(
         val videoId = inputData.getString(KEY_VIDEO_ID)
             ?: UUID.randomUUID().toString().replace("-", "").take(12)
 
-        val app = applicationContext as ControllerApp
-        val screen = app.screenRepository.getScreen(screenId)
+        val screen = screenRepository.getScreen(screenId)
             ?: return Result.failure(workDataOf(KEY_ERROR to "Pantalla no encontrada"))
 
         val uri = Uri.parse(uriString)
@@ -56,7 +65,7 @@ class VideoUploadWorker(
             ensureChannel()
             setForeground(createForegroundInfo(title, 0))
             val sha256 = computeSha256(uri)
-            val result = app.apiClient.uploadVideoChunked(
+            val result = apiClient.uploadVideoChunked(
                 screen = screen,
                 videoId = videoId,
                 fileName = fileName,
