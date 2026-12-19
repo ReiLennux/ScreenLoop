@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.screenloop.controller.R
 import org.screenloop.controller.data.DiscoveredTv
 import org.screenloop.controller.data.NsdDiscoveryManager
 import org.screenloop.controller.data.SavedScreen
@@ -227,7 +228,7 @@ class ControllerViewModel @Inject constructor(
                 selectScreen(saved)
             } catch (e: Exception) {
                 _pairing.value = Response.Error(
-                    message = e.message ?: "No se pudo vincular con la TV",
+                    message = e.message ?: context.getString(R.string.error_pair_failed),
                     cause = e,
                 )
             }
@@ -276,7 +277,8 @@ class ControllerViewModel @Inject constructor(
             } catch (e: Exception) {
                 _detailState.value = current.copy(
                     status = Response.Error(
-                        message = e.message ?: "Sin conexión con ${current.screen.name}",
+                        message = e.message
+                            ?: context.getString(R.string.error_no_connection, current.screen.name),
                         cause = e,
                     ),
                 )
@@ -295,7 +297,10 @@ class ControllerViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 _detailState.value = _detailState.value?.copy(
-                    status = Response.Error(e.message ?: "Error en el comando", e),
+                    status = Response.Error(
+                        e.message ?: context.getString(R.string.error_command_failed),
+                        e,
+                    ),
                 )
             }
         }
@@ -327,7 +332,10 @@ class ControllerViewModel @Inject constructor(
                 refreshDetail()
             } catch (e: Exception) {
                 _detailState.value = _detailState.value?.copy(
-                    status = Response.Error(e.message ?: "No se pudo borrar el video", e),
+                    status = Response.Error(
+                        e.message ?: context.getString(R.string.error_delete_video_failed),
+                        e,
+                    ),
                 )
             }
         }
@@ -337,7 +345,7 @@ class ControllerViewModel @Inject constructor(
         val screen = _detailState.value?.screen ?: return
         val tag = uploadTag(screen.deviceId)
         val videoId = UUID.randomUUID().toString().replace("-", "").take(12)
-        val cleanTitle = title.trim().ifBlank { "Video" }
+        val cleanTitle = title.trim().ifBlank { context.getString(R.string.default_video_title) }
         val request = OneTimeWorkRequestBuilder<VideoUploadWorker>()
             .setInputData(
                 VideoUploadWorker.buildInputData(
@@ -377,7 +385,10 @@ class ControllerViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 _detailState.value = _detailState.value?.copy(
-                    status = Response.Error(e.message ?: "No se pudo actualizar la lista", e),
+                    status = Response.Error(
+                        e.message ?: context.getString(R.string.error_update_playlist_failed),
+                        e,
+                    ),
                 )
             }
         }
@@ -408,7 +419,7 @@ class ControllerViewModel @Inject constructor(
                         val pct = work.progress.getInt(VideoUploadWorker.KEY_PROGRESS, 0)
                         val title = work.progress.getString(VideoUploadWorker.KEY_VIDEO_TITLE)
                             ?: uploadTitles[work.id]
-                            ?: "Video"
+                            ?: context.getString(R.string.default_video_title)
                         _uploadState.value = UploadProgressUi(
                             title = title,
                             percent = pct,
@@ -430,12 +441,13 @@ class ControllerViewModel @Inject constructor(
                             lastHandledWorkId = work.id
                             lastHandledWorkState = work.state
                             val err = work.outputData.getString(VideoUploadWorker.KEY_ERROR)
-                                ?: "Error al subir"
+                                ?: context.getString(R.string.upload_title_error)
                             _uploadState.value = UploadProgressUi(
-                                title = uploadTitles[work.id] ?: "Subida fallida",
+                                title = uploadTitles[work.id]
+                                    ?: context.getString(R.string.upload_title_failed),
                                 percent = 0,
                                 isRunning = false,
-                                error = "No se pudo subir el video: $err",
+                                error = context.getString(R.string.upload_error_failed, err),
                             )
                         }
                     }
@@ -445,10 +457,11 @@ class ControllerViewModel @Inject constructor(
                             lastHandledWorkId = work.id
                             lastHandledWorkState = work.state
                             _uploadState.value = UploadProgressUi(
-                                title = uploadTitles[work.id] ?: "Subida cancelada",
+                                title = uploadTitles[work.id]
+                                    ?: context.getString(R.string.upload_title_cancelled),
                                 percent = 0,
                                 isRunning = false,
-                                error = "La subida fue cancelada",
+                                error = context.getString(R.string.upload_error_cancelled),
                             )
                         }
                     }

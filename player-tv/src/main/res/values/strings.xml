@@ -3,4 +3,82 @@
     <string name="notification_channel_name">Servicio ScreenLoop</string>
     <string name="notification_title">ScreenLoop activo</string>
     <string name="notification_text">Servidor local y reproducción listos</string>
+
+    <!-- Pantalla de espera -->
+    <string name="standby_endpoint_fallback">Conecta la TV a WiFi o Ethernet</string>
+    <string name="standby_no_videos">No hay videos activos en esta pantalla.</string>
+    <string name="standby_enable_pairing_hint">Para vincular tu teléfono, abre Ajustes con el control remoto y activa el modo emparejamiento.</string>
+    <string name="cd_qr">QR ScreenLoop</string>
+    <string name="standby_no_videos_with_link">No hay videos activos. Vincula tu teléfono con ScreenLoop:</string>
+    <string name="standby_pin">PIN: %1$s</string>
+    <string name="standby_pin_expires">Caduca en %1$02d:%2$02d</string>
+    <string name="standby_open_settings_hint">Presiona OK o Menú en el control remoto para abrir ajustes y diagnóstico.</string>
+    <string name="cd_side_image_left">Imagen lateral izquierda</string>
+    <string name="cd_side_image_right">Imagen lateral derecha</string>
+    <string name="error_side_image_import">No se pudo importar la imagen lateral</string>
+
+    <!-- Ajustes -->
+    <string name="settings_no_network">Sin red detectada (puerto %1$d)</string>
+    <string name="settings_title">ScreenLoop TV — Ajustes</string>
+    <string name="settings_status">Estado: %1$s • Videos en playlist: %2$d • Espacio libre: %3$s / %4$s</string>
+    <string name="status_playing">Reproduciendo</string>
+    <string name="status_standby">En espera</string>
+    <string name="settings_show_devices">Ver Dispositivos</string>
+    <string name="settings_show_diagnostics">Modo Diagnóstico (%1$d)</string>
+    <string name="action_close_back">Cerrar (Atrás)</string>
+    <string name="cd_qr_connection">QR de conexión</string>
+    <string name="settings_no_wifi">Sin WiFi/LAN</string>
+    <string name="settings_local_address">Dirección local</string>
+    <string name="settings_pairing_pin">PIN de emparejamiento</string>
+    <string name="settings_pin_expires">Caduca en %1$02d:%2$02d</string>
+    <string name="settings_attempts_left">Intentos restantes: %1$d</string>
+    <string name="action_generate_pin">Generar nuevo PIN</string>
+    <string name="action_hide_qr_pin">Ocultar QR/PIN</string>
+    <string name="settings_pairing_disabled">Modo emparejamiento desactivado</string>
+    <string name="settings_pairing_disabled_hint">El QR y el PIN permanecen ocultos. Activa el modo emparejamiento cuando quieras vincular un teléfono.</string>
+    <string name="action_enable_pairing">Activar emparejamiento</string>
+    <string name="settings_video_mode">Modo de video</string>
+    <string name="settings_screen_name">Nombre de esta pantalla</string>
+    <string name="action_save">Guardar</string>
+    <string name="settings_side_images_title">Imágenes laterales del modo ambiente</string>
+    <string name="action_change_left">Cambiar izq.</string>
+    <string name="action_choose_left">Elegir izq.</string>
+    <string name="action_change_right">Cambiar der.</string>
+    <string name="action_choose_right">Elegir der.</string>
+    <string name="action_remove_left">Quitar izq.</string>
+    <string name="action_remove_right">Quitar der.</string>
+    <string name="settings_size">Tamaño</string>
+    <string name="settings_view">Vista</string>
+    <string name="settings_selected_item">● %1$s</string>
+    <string name="settings_percent">%1$d%%</string>
+    <string name="settings_paired_clients">Teléfonos vinculados (%1$d)</string>
+    <string name="settings_no_clients">Ningún teléfono vinculado aún.\nEscanea el QR o ingresa la IP y el PIN desde la app ScreenLoop.</string>
+    <string name="settings_client_id">ID: %1$s</string>
+    <string name="action_revoke">Revocar</string>
+    <string name="settings_diagnostics_title">Diagnóstico y errores</string>
+    <string name="action_clear">Limpiar</string>
+    <string name="settings_last_error">Último error: %1$s</string>
+    <string name="bytes_zero">0 MB</string>
+    <string name="bytes_mb">%.0f MB</string>
+    <string name="bytes_gb">%.1f GB</string>
+
+    <!-- Modos de video e imágenes laterales -->
+    <string name="mode_adjust">Ajustar</string>
+    <string name="mode_fill">Llenar</string>
+    <string name="mode_rotate">Rotar</string>
+    <string name="mode_ambient">Ambiente</string>
+    <string name="fit_adjust">Ajustar</string>
+    <string name="fit_crop">Recortar</string>
+    <string name="side_left">Izquierda</string>
+    <string name="side_right">Derecha</string>
+
+    <!-- Errores del servidor -->
+    <string name="server_internal_error">Error interno del servidor</string>
+    <string name="server_pin_incorrect">PIN incorrecto. Intentos restantes: %1$d</string>
+    <string name="server_pin_locked">Demasiados intentos. Espera %1$ds</string>
+    <string name="server_video_not_found">Video no encontrado</string>
+    <string name="server_missing_file">El archivo \'%1$s\' no existe en la TV</string>
+    <string name="server_invalid_action">Acción no soportada: %1$s</string>
+    <string name="server_unauthorized">Token inválido o revocado</string>
+    <string name="server_upload_error">Error interno al recibir el video</string>
 </resources>

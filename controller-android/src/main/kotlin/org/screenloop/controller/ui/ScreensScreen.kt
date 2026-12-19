@@ -41,10 +41,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.screenloop.controller.R
 import org.screenloop.controller.data.DiscoveredTv
 import org.screenloop.controller.data.SavedScreen
 import org.screenloop.controller.ui.components.ScreenLoopTextField
@@ -71,20 +73,29 @@ fun ScreensScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "ScreenLoop Control",
+                        text = stringResource(R.string.app_name),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 actions = {
                     IconButton(onClick = onRefreshDiscovery) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Buscar TVs")
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.cd_search_tvs),
+                        )
                     }
                     IconButton(onClick = onScanQrClick) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Escanear QR")
+                        Icon(
+                            Icons.Default.QrCodeScanner,
+                            contentDescription = stringResource(R.string.cd_scan_qr),
+                        )
                     }
                     IconButton(onClick = { onEvent(ScreensFormEvent.ManualAddressDialogOpened) }) {
-                        Icon(Icons.Default.Add, contentDescription = "IP manual")
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = stringResource(R.string.cd_manual_ip),
+                        )
                     }
                 },
             )
@@ -107,13 +118,13 @@ fun ScreensScreen(
                 ) {
                     clickableItem(
                         onClick = onScanQrClick,
-                        label = "Escanear QR",
+                        label = stringResource(R.string.action_scan_qr),
                         icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
                         weight = 1f,
                     )
                     clickableItem(
                         onClick = { onEvent(ScreensFormEvent.ManualAddressDialogOpened) },
-                        label = "IP manual",
+                        label = stringResource(R.string.action_manual_ip),
                         icon = { Icon(Icons.Default.Add, contentDescription = null) },
                         weight = 1f,
                     )
@@ -122,7 +133,7 @@ fun ScreensScreen(
 
             item {
                 Text(
-                    text = "Mis pantallas (${savedScreens.size})",
+                    text = stringResource(R.string.screens_my_title, savedScreens.size),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -131,7 +142,7 @@ fun ScreensScreen(
             if (savedScreens.isEmpty()) {
                 item {
                     Text(
-                        text = "No tienes pantallas vinculadas todavía. Selecciona una Fire TV detectada abajo o escanea su QR.",
+                        text = stringResource(R.string.screens_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -167,7 +178,10 @@ fun ScreensScreen(
                                 )
                             }
                             IconButton(onClick = { onDeleteScreen(screen.deviceId) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Olvidar TV")
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.cd_forget_tv),
+                                )
                             }
                         }
                     }
@@ -182,13 +196,13 @@ fun ScreensScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Pantallas en la red (mDNS)",
+                        text = stringResource(R.string.screens_network_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     if (isScanning) {
                         Text(
-                            text = "Buscando...",
+                            text = stringResource(R.string.screens_searching),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -203,7 +217,7 @@ fun ScreensScreen(
             if (discoveredTvs.isEmpty()) {
                 item {
                     Text(
-                        text = "No se han detectado TVs por mDNS aún. Si tu router bloquea mDNS, usa Escanear QR o IP manual.",
+                        text = stringResource(R.string.screens_no_discovered),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -265,7 +279,12 @@ fun ScreensScreen(
                                     }
                                 },
                             ) {
-                                Text(if (alreadySaved != null) "Abrir" else "Vincular")
+                                Text(
+                                    stringResource(
+                                        if (alreadySaved != null) R.string.action_open
+                                        else R.string.action_link,
+                                    ),
+                                )
                             }
                         }
                     }
@@ -307,7 +326,7 @@ fun ManualIpDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.imePadding(),
-        title = { Text("Conectar por IP") },
+        title = { Text(stringResource(R.string.dialog_connect_ip_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -315,22 +334,22 @@ fun ManualIpDialog(
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Ingresa la IP o URL mostrada en la pantalla de la Fire TV (ej. 192.168.1.50:8765).")
+                Text(stringResource(R.string.dialog_connect_ip_message))
                 ScreenLoopTextField(
                     value = value,
                     onValueChange = onValueChange,
-                    label = "IP o URL",
+                    label = stringResource(R.string.field_ip_or_url),
                     errorMessage = errorMessage,
                 )
             }
         },
         confirmButton = {
             Button(onClick = onConfirm) {
-                Text("Continuar")
+                Text(stringResource(R.string.action_continue))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
@@ -348,7 +367,7 @@ private fun PairingPinDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.imePadding(),
-        title = { Text("Vincular con ${target.label}") },
+        title = { Text(stringResource(R.string.dialog_pair_title, target.label)) },
         text = {
             Column(
                 modifier = Modifier
@@ -356,14 +375,11 @@ private fun PairingPinDialog(
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    "Introduce el PIN de 6 dígitos que aparece en la Fire TV " +
-                        "(${target.host}:${target.port}). Si no lo ves, activa el modo emparejamiento en Ajustes de la TV.",
-                )
+                Text(stringResource(R.string.dialog_pair_message, target.host, target.port))
                 ScreenLoopTextField(
                     value = pin,
                     onValueChange = onValueChange,
-                    label = "PIN (6 dígitos)",
+                    label = stringResource(R.string.field_pin),
                     keyboardType = KeyboardType.Number,
                 )
                 if (error != null) {
@@ -383,11 +399,11 @@ private fun PairingPinDialog(
                 enabled = !isLoading && pin.length == Validations.PIN_LENGTH,
                 onClick = onSubmit,
             ) {
-                Text("Vincular")
+                Text(stringResource(R.string.action_link))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
