@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.screenloop.shared.ScreenLoopJson
 import java.io.File
 import java.security.MessageDigest
 
@@ -41,6 +42,44 @@ class PlaylistAndStorageTest {
         // Revoking removes token access
         store.revokeClient(client.id)
         assertFalse(store.isValidToken(client.token))
+    }
+
+    @Test
+    fun `device config is encrypted on disk and survives reload`() {
+        val dir = tempFolder.newFolder("cfg-encrypted")
+        val now = 2_000_000L
+        val store = DeviceConfigStore(dir, clock = { now })
+        val pin = store.getOrRefreshActivePin().pin
+        val ok = store.attemptPair(pin, "Pixel de Ana")
+        assertTrue(ok is PairAttemptResult.Success)
+        val client = (ok as PairAttemptResult.Success).client
+
+        val raw = String(File(dir, "device_config.json").readBytes(), Charsets.ISO_8859_1)
+        assertFalse(raw.contains(client.token))
+
+        val reloaded = DeviceConfigStore(dir, clock = { now })
+        assertTrue(reloaded.isValidToken(client.token))
+    }
+
+    @Test
+    fun `device config migrates legacy plaintext file`() {
+        val dir = tempFolder.newFolder("cfg-legacy")
+        val file = File(dir, "device_config.json")
+        val legacy = DeviceConfigData(
+            deviceId = "tv-legacy",
+            deviceName = "TV",
+            clients = listOf(
+                PairedClient("c1", "Phone", "legacy-token-xyz", 123L),
+            ),
+        )
+        file.writeText(ScreenLoopJson.instance.encodeToString(DeviceConfigData.serializer(), legacy))
+
+        val store = DeviceConfigStore(dir, clock = { 2_000_000L })
+        assertTrue(store.isValidToken("legacy-token-xyz"))
+
+        val raw = String(file.readBytes(), Charsets.ISO_8859_1)
+        assertFalse(raw.contains("legacy-token-xyz"))
+        assertTrue(DeviceConfigStore(dir, clock = { 2_000_000L }).isValidToken("legacy-token-xyz"))
     }
 
     @Test

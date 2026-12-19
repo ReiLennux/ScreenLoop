@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
+import org.screenloop.shared.CryptoManager
 import org.screenloop.shared.ScreenLoopJson
 import org.screenloop.shared.ScreenLoopProtocol
 import java.io.File
@@ -45,6 +46,7 @@ sealed interface PairAttemptResult {
 class DeviceConfigStore(
     configDir: File,
     private val clock: () -> Long = { System.currentTimeMillis() },
+    private val crypto: CryptoManager = CryptoManager(configDir),
 ) {
     private val lock = Any()
     private val configFile = File(configDir, "device_config.json")
@@ -193,13 +195,20 @@ class DeviceConfigStore(
 
     private fun loadOrCreateConfig(): DeviceConfigData {
         if (configFile.exists()) {
-            val loaded = runCatching {
-                ScreenLoopJson.instance.decodeFromString(
-                    DeviceConfigData.serializer(),
-                    configFile.readText(),
-                )
-            }.getOrNull()
-            if (loaded != null) return loaded
+            val raw = configFile.readBytes()
+            val decrypted = runCatching { crypto.decrypt(raw).decodeToString() }.getOrNull()
+            if (decrypted != null) {
+                val loaded = decodeConfig(decrypted)
+                if (loaded != null) return loaded
+            } else {
+                // Archivo legado en texto plano: se lee una vez y se regraba cifrado.
+                val legacy = decodeConfig(raw.decodeToString())
+                if (legacy != null) {
+                    config = legacy
+                    saveConfigLocked()
+                    return legacy
+                }
+            }
         }
         val initial = DeviceConfigData(
             deviceId = UUID.randomUUID().toString(),
@@ -210,9 +219,14 @@ class DeviceConfigStore(
         return initial
     }
 
+    private fun decodeConfig(json: String): DeviceConfigData? = runCatching {
+        ScreenLoopJson.instance.decodeFromString(DeviceConfigData.serializer(), json)
+    }.getOrNull()
+
     private fun saveConfigLocked() {
         val tmp = File(configFile.parentFile, "${configFile.name}.tmp")
-        tmp.writeText(ScreenLoopJson.instance.encodeToString(DeviceConfigData.serializer(), config))
+        val plaintext = ScreenLoopJson.instance.encodeToString(DeviceConfigData.serializer(), config)
+        tmp.writeBytes(crypto.encrypt(plaintext.encodeToByteArray()))
         if (!tmp.renameTo(configFile)) {
             tmp.copyTo(configFile, overwrite = true)
             tmp.delete()
