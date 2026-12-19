@@ -13,8 +13,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import org.screenloop.controller.ui.theme.ScreenLoopTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -33,7 +32,7 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            ScreenLoopTheme {
                 val savedScreens by viewModel.savedScreens.collectAsState()
                 val discoveredTvs by viewModel.discoveredTvs.collectAsState()
                 val isScanning by viewModel.isScanning.collectAsState()
