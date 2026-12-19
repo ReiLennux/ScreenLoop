@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import org.screenloop.controller.R
@@ -28,6 +29,7 @@ import org.screenloop.controller.ui.theme.ScreenLoopTheme
  * @param errorMessage mensaje de error o `null` si no hay error.
  * @param singleLine `true` para campos de una sola línea.
  * @param keyboardType tipo de teclado que debe abrir el sistema.
+ * @param textStyle estilo del texto introducido; por defecto el del tema.
  */
 @Composable
 fun ScreenLoopTextField(
@@ -38,6 +40,7 @@ fun ScreenLoopTextField(
     errorMessage: String? = null,
     singleLine: Boolean = true,
     keyboardType: KeyboardType = KeyboardType.Text,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
 ) {
     val error = errorMessage
     OutlinedTextField(
@@ -47,6 +50,7 @@ fun ScreenLoopTextField(
         label = { Text(label) },
         singleLine = singleLine,
         isError = error != null,
+        textStyle = textStyle,
         supportingText = if (error == null) {
             null
         } else {
