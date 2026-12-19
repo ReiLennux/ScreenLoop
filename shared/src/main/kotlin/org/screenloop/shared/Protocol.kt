@@ -13,6 +13,11 @@ object ScreenLoopProtocol {
     /** Default HTTP server port on the Fire TV. */
     const val DEFAULT_PORT = 8765
 
+    /** UDP port used by the ScreenLoop LAN discovery fallback. */
+    const val DISCOVERY_UDP_PORT = 8766
+
+    private const val DISCOVERY_PROBE_TEXT = "SCREENLOOP_DISCOVER_V1"
+
     /** Default chunk size (4 MiB) for resumable video uploads. */
     const val CHUNK_SIZE_BYTES = 4 * 1024 * 1024
 
@@ -118,7 +123,7 @@ object ScreenLoopProtocol {
      * - `192.168.1.50`
      */
     fun parseEndpoint(raw: String): EndpointAddress? {
-        val trimmed = raw.trim()
+        val trimmed = raw.filterNot { it.isWhitespace() }
         if (trimmed.isEmpty()) return null
 
         val normalized = if (trimmed.contains("://")) trimmed else "http://$trimmed"
@@ -131,6 +136,39 @@ object ScreenLoopProtocol {
             null
         }
     }
+
+    /** Payload sent by the controller to discover ScreenLoop TVs over UDP. */
+    fun encodeDiscoveryProbe(): ByteArray = DISCOVERY_PROBE_TEXT.toByteArray(Charsets.UTF_8)
+
+    /** Returns true when the datagram is a ScreenLoop discovery probe. */
+    fun isDiscoveryProbe(data: ByteArray, offset: Int = 0, length: Int = data.size): Boolean {
+        if (length != DISCOVERY_PROBE_TEXT.length) return false
+        val text = String(data, offset, length, Charsets.UTF_8)
+        return text == DISCOVERY_PROBE_TEXT
+    }
+
+    /** Encodes the TV announcement used to answer UDP discovery probes. */
+    fun encodeDiscoveryAnnouncement(
+        serviceName: String,
+        port: Int = DEFAULT_PORT,
+    ): ByteArray = ScreenLoopJson.instance
+        .encodeToString(
+            DiscoveryAnnouncement.serializer(),
+            DiscoveryAnnouncement(serviceName = serviceName, port = port),
+        )
+        .toByteArray(Charsets.UTF_8)
+
+    /** Decodes a TV announcement, ignoring malformed packets. */
+    fun decodeDiscoveryAnnouncement(
+        data: ByteArray,
+        offset: Int = 0,
+        length: Int = data.size,
+    ): DiscoveryAnnouncement? = runCatching {
+        ScreenLoopJson.instance.decodeFromString(
+            DiscoveryAnnouncement.serializer(),
+            String(data, offset, length, Charsets.UTF_8),
+        )
+    }.getOrNull()?.takeIf { it.serviceName.isNotBlank() && it.port in 1..65535 }
 
     private val IPV4_PATTERN = Regex("""\d{1,3}(?:\.\d{1,3}){3}""")
 
@@ -147,5 +185,11 @@ object ScreenLoopProtocol {
 
 data class EndpointAddress(
     val host: String,
+    val port: Int = ScreenLoopProtocol.DEFAULT_PORT,
+)
+
+@kotlinx.serialization.Serializable
+data class DiscoveryAnnouncement(
+    val serviceName: String,
     val port: Int = ScreenLoopProtocol.DEFAULT_PORT,
 )
