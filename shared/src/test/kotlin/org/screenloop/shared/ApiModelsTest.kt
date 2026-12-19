@@ -52,4 +52,30 @@ class ApiModelsTest {
         )
         assertNull(ScreenLoopProtocol.parseEndpoint("   "))
     }
+
+    @Test
+    fun `endpoint parser ignores whitespace inside pasted addresses`() {
+        assertEquals(
+            EndpointAddress("100.248.90.85", 8765),
+            ScreenLoopProtocol.parseEndpoint("http://100. 248.90.85:8765"),
+        )
+        assertEquals(
+            EndpointAddress("192.168.1.50", 8765),
+            ScreenLoopProtocol.parseEndpoint("  http://192.168.1.50:8765  "),
+        )
+    }
+
+    @Test
+    fun `udp discovery probe and announcement round-trip`() {
+        val probe = ScreenLoopProtocol.encodeDiscoveryProbe()
+        assertTrue(ScreenLoopProtocol.isDiscoveryProbe(probe))
+        assertFalse(ScreenLoopProtocol.isDiscoveryProbe("otro".toByteArray()))
+
+        val payload = ScreenLoopProtocol.encodeDiscoveryAnnouncement("TV Sala", 8765)
+        assertEquals(
+            DiscoveryAnnouncement("TV Sala", 8765),
+            ScreenLoopProtocol.decodeDiscoveryAnnouncement(payload),
+        )
+        assertNull(ScreenLoopProtocol.decodeDiscoveryAnnouncement("no-json".toByteArray()))
+    }
 }

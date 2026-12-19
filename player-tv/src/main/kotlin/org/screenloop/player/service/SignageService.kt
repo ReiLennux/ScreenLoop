@@ -28,6 +28,7 @@ import org.screenloop.player.data.PlaylistRepository
 import org.screenloop.player.playback.PlayerController
 import org.screenloop.player.server.NsdBroadcaster
 import org.screenloop.player.server.ScreenLoopServer
+import org.screenloop.player.server.UdpDiscoveryResponder
 import org.screenloop.player.ui.MainActivity
 import org.screenloop.shared.ScreenLoopProtocol
 
@@ -59,6 +60,7 @@ class SignageService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var server: ScreenLoopServer? = null
     private var nsdBroadcaster: NsdBroadcaster? = null
+    private var udpDiscoveryResponder: UdpDiscoveryResponder? = null
     private var nameObserverJob: Job? = null
 
     override fun onCreate() {
@@ -88,6 +90,13 @@ class SignageService : Service() {
 
         val nsd = NsdBroadcaster(this, logger)
         nsdBroadcaster = nsd
+        val udpDiscovery = UdpDiscoveryResponder(
+            nameProvider = { configStore.deviceName.value },
+            httpPort = ScreenLoopProtocol.DEFAULT_PORT,
+            logger = logger,
+        )
+        udpDiscoveryResponder = udpDiscovery
+        udpDiscovery.start()
         nameObserverJob = scope.launch {
             configStore.deviceName.collect { name ->
                 nsd.start(serviceName = name, port = ScreenLoopProtocol.DEFAULT_PORT)
@@ -99,6 +108,7 @@ class SignageService : Service() {
 
     override fun onDestroy() {
         nameObserverJob?.cancel()
+        udpDiscoveryResponder?.stop()
         nsdBroadcaster?.stop()
         server?.stop()
         scope.cancel()

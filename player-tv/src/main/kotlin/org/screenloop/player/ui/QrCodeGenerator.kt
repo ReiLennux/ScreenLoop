@@ -24,28 +24,75 @@ object QrCodeGenerator {
         }.getOrNull()
     }
 
+    private data class IpCandidate(
+        val address: Inet4Address,
+        val interfacePriority: Int,
+        val vpnRank: Int,
+        val cgnatRank: Int,
+        val nonPrivateRank: Int,
+    )
+
     /**
      * Finds the best local IPv4 address (preferring eth0/wlan0) for displaying
-     * manual connection and QR info on the TV screen.
+     * manual connection and QR info on the TV screen. VPN/CGNAT interfaces are
+     * ranked below normal LAN addresses.
      */
     fun getLocalIpv4Address(): String? {
         return runCatching {
-            val interfaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            val candidates = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
                 .filter { it.isUp && !it.isLoopback }
-                .sortedBy { iface ->
-                    when {
+                .flatMap { iface ->
+                    val isVpn = isVpnInterface(iface.name)
+                    val interfacePriority = when {
                         iface.name.startsWith("eth") -> 0
                         iface.name.startsWith("wlan") -> 1
+                        isVpn -> 3
                         else -> 2
                     }
+                    iface.inetAddresses.toList()
+                        .filterIsInstance<Inet4Address>()
+                        .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }
+                        .map { address ->
+                            IpCandidate(
+                                address = address,
+                                interfacePriority = interfacePriority,
+                                vpnRank = if (isVpn) 1 else 0,
+                                cgnatRank = if (isCgnat(address)) 1 else 0,
+                                nonPrivateRank = if (address.isSiteLocalAddress) 0 else 1,
+                            )
+                        }
                 }
-            for (iface in interfaces) {
-                val addr = iface.inetAddresses.toList()
-                    .filterIsInstance<Inet4Address>()
-                    .firstOrNull { !it.isLoopbackAddress && !it.isLinkLocalAddress }
-                if (addr != null) return addr.hostAddress
-            }
-            null
+            candidates.minWithOrNull(
+                compareBy(
+                    { it.vpnRank },
+                    { it.cgnatRank },
+                    { it.nonPrivateRank },
+                    { it.interfacePriority },
+                ),
+            )?.address?.hostAddress
         }.getOrNull()
     }
+
+    private fun isVpnInterface(name: String): Boolean {
+        val lower = name.lowercase()
+        return VPN_PREFIXES.any { lower.startsWith(it) || lower.contains(it) }
+    }
+
+    private fun isCgnat(address: Inet4Address): Boolean {
+        val bytes = address.address
+        val first = bytes[0].toInt() and 0xFF
+        val second = bytes[1].toInt() and 0xFF
+        return first == 100 && second in 64..127
+    }
+
+    private val VPN_PREFIXES = listOf(
+        "tun",
+        "tap",
+        "ppp",
+        "wg",
+        "tailscale",
+        "utun",
+        "ipsec",
+        "vpn",
+    )
 }
