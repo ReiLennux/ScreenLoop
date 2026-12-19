@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "org.screenloop.controller"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "org.screenloop.controller"

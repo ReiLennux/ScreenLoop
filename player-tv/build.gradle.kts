@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "org.screenloop.player"
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "org.screenloop.player"
