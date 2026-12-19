@@ -298,7 +298,7 @@ fun ScreensScreen(
 }
 
 @Composable
-private fun ManualIpDialog(
+fun ManualIpDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Boolean,
 ) {

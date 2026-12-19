@@ -131,6 +131,18 @@ object ScreenLoopProtocol {
             null
         }
     }
+
+    private val IPV4_PATTERN = Regex("""\d{1,3}(?:\.\d{1,3}){3}""")
+
+    /**
+     * Returns true when a scanned QR payload matches the endpoint URL shown on
+     * ScreenLoop TVs (`http://<ipv4>:8765`). The controller uses this to reject
+     * QR codes that do not come from a ScreenLoop screen while scanning.
+     */
+    fun isScreenLoopQrContent(raw: String): Boolean {
+        val endpoint = parseEndpoint(raw) ?: return false
+        return endpoint.port == DEFAULT_PORT && IPV4_PATTERN.matches(endpoint.host)
+    }
 }
 
 data class EndpointAddress(
