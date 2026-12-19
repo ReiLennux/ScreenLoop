@@ -3,6 +3,7 @@ package org.screenloop.controller.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,14 +27,13 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -113,24 +113,27 @@ fun ScreensScreen(
             item {
                 val scanQrLabel = stringResource(R.string.action_scan_qr)
                 val manualIpLabel = stringResource(R.string.action_manual_ip)
-                ButtonGroup(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    overflowIndicator = { menuState ->
-                        ButtonGroupDefaults.OverflowIndicator(menuState)
-                    },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    clickableItem(
+                    OutlinedButton(
                         onClick = onScanQrClick,
-                        label = scanQrLabel,
-                        icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
-                        weight = 1f,
-                    )
-                    clickableItem(
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Default.QrCodeScanner, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(scanQrLabel)
+                    }
+                    OutlinedButton(
                         onClick = { onEvent(ScreensFormEvent.ManualAddressDialogOpened) },
-                        label = manualIpLabel,
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        weight = 1f,
-                    )
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(manualIpLabel)
+                    }
                 }
             }
 

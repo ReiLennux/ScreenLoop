@@ -65,7 +65,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -498,9 +497,7 @@ private fun StandbyPairingScreen(
     ) {
         val safePadding = (minOf(maxWidth.value, maxHeight.value) * 0.05f).dp
         val availableHeight = (maxHeight - safePadding * 2f).coerceAtLeast(120.dp)
-        val qrSize = minOf(maxWidth.value * 0.24f, maxHeight.value * 0.40f)
-            .coerceIn(112f, 220f)
-            .dp
+        val wideLayout = maxWidth >= 600.dp
         val cardModifier = Modifier
             .padding(safePadding)
             .heightIn(max = availableHeight)
@@ -622,69 +619,112 @@ private fun StandbyPairingScreen(
             shape = cardShape,
             border = BorderStroke(1.dp, colors.outlineVariant),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StandbyQrCode(
-                    qrBitmap = qrBitmap,
-                    qrSize = qrSize,
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            if (wideLayout) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StandbyBadge()
-                        Text(
-                            text = deviceName,
-                            color = colors.onSurface,
-                            style = MaterialTheme.typography.headlineMedium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.standby_no_videos_with_link),
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
+                    StandbyQrCode(
+                        qrBitmap = qrBitmap,
+                        modifier = Modifier.weight(0.32f),
                     )
-                    Text(
-                        text = endpointUrl,
-                        color = colors.primary,
-                        style = MaterialTheme.typography.monoTitleMedium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    TvPinDisplay(
+                    StandbyPairingDetails(
+                        deviceName = deviceName,
+                        endpointUrl = endpointUrl,
                         pin = pin,
-                        prefix = stringResource(R.string.standby_pin_label),
+                        pinSecondsLeft = pinSecondsLeft,
+                        modifier = Modifier.weight(0.68f),
                     )
-                    Text(
-                        text = stringResource(
-                            R.string.standby_pin_expires,
-                            pinSecondsLeft / 60,
-                            pinSecondsLeft % 60,
-                        ),
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    StandbyQrCode(
+                        qrBitmap = qrBitmap,
+                        modifier = Modifier
+                            .widthIn(max = 260.dp)
+                            .fillMaxWidth(),
                     )
-                    Text(
-                        text = stringResource(R.string.standby_open_settings_hint),
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
+                    StandbyPairingDetails(
+                        deviceName = deviceName,
+                        endpointUrl = endpointUrl,
+                        pin = pin,
+                        pinSecondsLeft = pinSecondsLeft,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StandbyPairingDetails(
+    deviceName: String,
+    endpointUrl: String,
+    pin: String,
+    pinSecondsLeft: Long,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StandbyBadge()
+            Text(
+                text = deviceName,
+                color = colors.onSurface,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            text = stringResource(R.string.standby_no_videos_with_link),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            text = endpointUrl,
+            color = colors.primary,
+            style = MaterialTheme.typography.monoTitleMedium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+        TvPinDisplay(
+            pin = pin,
+            prefix = stringResource(R.string.standby_pin_label),
+        )
+        Text(
+            text = stringResource(
+                R.string.standby_pin_expires,
+                pinSecondsLeft / 60,
+                pinSecondsLeft % 60,
+            ),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            text = stringResource(R.string.standby_open_settings_hint),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -711,13 +751,12 @@ private fun StandbyBadge() {
 @Composable
 private fun StandbyQrCode(
     qrBitmap: ImageBitmap?,
-    qrSize: Dp,
+    modifier: Modifier = Modifier,
 ) {
+    val qrModifier = modifier.aspectRatio(1f)
     if (qrBitmap != null) {
         Surface(
-            modifier = Modifier
-                .height(qrSize)
-                .aspectRatio(1f),
+            modifier = qrModifier,
             color = MaterialTheme.colorScheme.inverseSurface,
             shape = MaterialTheme.shapes.large,
         ) {
@@ -731,9 +770,7 @@ private fun StandbyQrCode(
         }
     } else {
         Surface(
-            modifier = Modifier
-                .height(qrSize)
-                .aspectRatio(1f),
+            modifier = qrModifier,
             color = MaterialTheme.colorScheme.surface,
             shape = MaterialTheme.shapes.large,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -757,6 +794,8 @@ private fun StandbyQrCode(
 
 @Preview(name = "Espera QR 960x540", widthDp = 960, heightDp = 540, showBackground = true)
 @Preview(name = "Espera QR 870x390", widthDp = 870, heightDp = 390, showBackground = true)
+@Preview(name = "Espera QR 640x360", widthDp = 640, heightDp = 360, showBackground = true)
+@Preview(name = "Espera QR 360x640", widthDp = 360, heightDp = 640, showBackground = true)
 @Composable
 private fun StandbyPairingScreenPreview() {
     PlayerTheme {
@@ -773,6 +812,8 @@ private fun StandbyPairingScreenPreview() {
 
 @Preview(name = "Espera vinculada 960x540", widthDp = 960, heightDp = 540, showBackground = true)
 @Preview(name = "Espera vinculada 870x390", widthDp = 870, heightDp = 390, showBackground = true)
+@Preview(name = "Espera vinculada 640x360", widthDp = 640, heightDp = 360, showBackground = true)
+@Preview(name = "Espera vinculada 360x640", widthDp = 360, heightDp = 640, showBackground = true)
 @Composable
 private fun StandbyLinkedScreenPreview() {
     PlayerTheme {

@@ -4,11 +4,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,10 +21,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,8 +40,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.screenloop.player.ui.theme.PlayerTheme
 import org.screenloop.player.ui.theme.monoHeadlineMedium
 
 enum class TvButtonVariant {
@@ -240,7 +241,25 @@ fun SettingsSectionCard(
     }
 }
 
-/** Fila de ajuste reutilizable: icono, título, apoyo y acción opcional. */
+/** Fila de acciones que envuelve botones a otra línea cuando falta ancho. */
+@Composable
+fun TvActionFlow(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        content()
+    }
+}
+
+/**
+ * Fila de ajuste reutilizable: icono, título, apoyo y acción opcional.
+ * En contenedores estrechos apila la acción debajo del texto.
+ */
 @Composable
 fun TvSettingRow(
     title: String,
@@ -250,41 +269,87 @@ fun TvSettingRow(
     action: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.onSurface,
-            )
-            if (supportingText != null) {
-                Text(
-                    text = supportingText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
+        val stacked = maxWidth < 480.dp
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    SettingRowText(
+                        title = title,
+                        supportingText = supportingText,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                action?.invoke()
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                SettingRowText(
+                    title = title,
+                    supportingText = supportingText,
+                    modifier = Modifier.weight(1f),
                 )
+                action?.invoke()
             }
         }
-        action?.invoke()
     }
 }
 
-/** Grupo de opciones con ButtonGroup Expressive y foco visible compartido. */
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingRowText(
+    title: String,
+    supportingText: String?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = modifier) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.onSurface,
+        )
+        if (supportingText != null) {
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Grupo de opciones con FlowRow: los botones bajan a otra línea cuando falta
+ * ancho en vez de forzar el mínimo intrínseco de un ButtonGroup.
+ */
 @Composable
 fun <T> TvOptionGroup(
     options: List<T>,
@@ -298,41 +363,26 @@ fun <T> TvOptionGroup(
     for (option in options) {
         labels += label(option)
     }
-    ButtonGroup(
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
-        overflowIndicator = { menuState ->
-            ButtonGroupDefaults.OverflowIndicator(menuState)
-        },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (index in options.indices) {
             val option = options[index]
-            val optionLabel = labels[index]
-            customItem(
-                buttonGroupContent = {
-                    TvActionButton(
-                        label = optionLabel,
-                        variant = if (option == selected) {
-                            TvButtonVariant.Tonal
-                        } else {
-                            TvButtonVariant.Outlined
-                        },
-                        modifier = if (index == 0 && firstItemFocusRequester != null) {
-                            Modifier.focusRequester(firstItemFocusRequester)
-                        } else {
-                            Modifier
-                        },
-                        onClick = { onSelect(option) },
-                    )
+            TvActionButton(
+                label = labels[index],
+                variant = if (option == selected) {
+                    TvButtonVariant.Tonal
+                } else {
+                    TvButtonVariant.Outlined
                 },
-                menuContent = { menuState ->
-                    DropdownMenuItem(
-                        text = { Text(optionLabel) },
-                        onClick = {
-                            onSelect(option)
-                            menuState.dismiss()
-                        },
-                    )
+                modifier = if (index == 0 && firstItemFocusRequester != null) {
+                    Modifier.focusRequester(firstItemFocusRequester)
+                } else {
+                    Modifier
                 },
+                onClick = { onSelect(option) },
             )
         }
     }
@@ -446,4 +496,23 @@ fun TvPinDisplay(
             )
             .padding(horizontal = 14.dp, vertical = 6.dp),
     )
+}
+
+@Preview(name = "Opciones 186dp", widthDp = 186, heightDp = 320, showBackground = true)
+@Composable
+private fun TvOptionGroupNarrowPreview() {
+    PlayerTheme {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            TvOptionGroup(
+                options = listOf("Ajustar", "Llenar", "Rotar", "Ambiente"),
+                selected = "Ambiente",
+                label = { it },
+                onSelect = {},
+            )
+        }
+    }
 }
