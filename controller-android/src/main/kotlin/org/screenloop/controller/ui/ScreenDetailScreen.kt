@@ -57,11 +57,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.screenloop.controller.R
 import org.screenloop.controller.ui.components.ScreenLoopTextField
+import org.screenloop.controller.ui.theme.monoBodySmall
 import org.screenloop.shared.PlaylistItem
 import org.screenloop.shared.Response
 import org.screenloop.shared.ScreenLoopProtocol
@@ -267,7 +267,7 @@ private fun LazyListScope.addControlItems(
                         } else {
                             uploadState.error ?: uploadState.title
                         },
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleSmall,
                     )
                     if (uploadState.isRunning) {
                         LinearWavyProgressIndicator(
@@ -295,7 +295,6 @@ private fun LazyListScope.addPlaylistItems(
         Text(
             text = stringResource(R.string.playlist_title, state.playlistItems.size),
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
         )
     }
 
@@ -319,7 +318,7 @@ private fun LazyListScope.addPlaylistItems(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             item.title,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleSmall,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -396,7 +395,6 @@ private fun DeviceControlCard(
                     Text(
                         text = state.screen.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -474,7 +472,7 @@ private fun DeviceControlCard(
             val meta = metaParts.joinToString(" · ")
             Text(
                 text = meta,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.monoBodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

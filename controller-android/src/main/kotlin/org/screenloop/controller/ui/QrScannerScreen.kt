@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FlashlightOff
@@ -61,13 +60,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -161,6 +158,7 @@ private fun ScannerContent(
     onScanResult: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
     val barcodeView = remember { BarcodeView(context) }
     var torchOn by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf(ScanStatus.Scanning) }
@@ -205,7 +203,7 @@ private fun ScannerContent(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(colors.scrim)) {
         AndroidView(factory = { barcodeView }, modifier = Modifier.fillMaxSize())
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -232,9 +230,9 @@ private fun ScannerContent(
                         ),
                     )
                 }
-                drawPath(dimmed, color = Color.Black.copy(alpha = 0.6f))
+                drawPath(dimmed, color = colors.scrim.copy(alpha = 0.6f))
                 drawRoundRect(
-                    color = Color.White,
+                    color = colors.primary,
                     topLeft = Offset(leftPx, topPx),
                     size = Size(sidePx, sidePx),
                     cornerRadius = CornerRadius(cornerPx),
@@ -247,7 +245,7 @@ private fun ScannerContent(
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .background(Color.Black.copy(alpha = 0.35f))
+                    .background(colors.surfaceContainerHigh.copy(alpha = 0.9f))
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -255,7 +253,7 @@ private fun ScannerContent(
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.cd_back),
-                        tint = Color.White,
+                        tint = colors.onSurface,
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
@@ -270,7 +268,7 @@ private fun ScannerContent(
                         contentDescription = stringResource(
                             if (torchOn) R.string.cd_torch_off else R.string.cd_torch_on,
                         ),
-                        tint = Color.White,
+                        tint = colors.onSurface,
                     )
                 }
             }
@@ -288,12 +286,12 @@ private fun ScannerContent(
                     ScanStatus.InvalidCode ->
                         ScannerHint(
                             text = stringResource(R.string.qr_not_screenloop),
-                            textColor = MaterialTheme.colorScheme.error,
+                            isError = true,
                         )
                     ScanStatus.Connecting -> {
                         LoadingIndicator(
                             modifier = Modifier.size(28.dp),
-                            color = Color.White,
+                            color = colors.onSurface,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         ScannerHint(stringResource(R.string.qr_connecting))
@@ -308,8 +306,11 @@ private fun ScannerContent(
                     .navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 24.dp)
                     .fillMaxWidth(0.85f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                border = BorderStroke(1.dp, colors.outline),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = colors.surfaceContainerHigh.copy(alpha = 0.92f),
+                    contentColor = colors.onSurface,
+                ),
             ) {
                 Text(stringResource(R.string.action_enter_ip_pin))
             }
@@ -318,15 +319,19 @@ private fun ScannerContent(
 }
 
 @Composable
-private fun ScannerHint(text: String, textColor: Color = Color.White) {
+private fun ScannerHint(text: String, isError: Boolean = false) {
     Surface(
-        color = Color.Black.copy(alpha = 0.55f),
-        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        contentColor = if (isError) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        shape = MaterialTheme.shapes.medium,
     ) {
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            color = textColor,
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
@@ -360,7 +365,6 @@ private fun CameraPermissionScreen(
         Text(
             text = stringResource(R.string.permission_camera_title),
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(12.dp))

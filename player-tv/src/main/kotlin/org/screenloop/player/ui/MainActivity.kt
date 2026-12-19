@@ -56,15 +56,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -90,6 +88,9 @@ import org.screenloop.player.data.VideoDisplayMode
 import org.screenloop.player.playback.PlayerController
 import org.screenloop.player.service.SignageService
 import org.screenloop.player.ui.theme.PlayerTheme
+import org.screenloop.player.ui.theme.monoHeadlineMedium
+import org.screenloop.player.ui.theme.monoTitleMedium
+import org.screenloop.player.ui.theme.scaled
 import org.screenloop.shared.ScreenLoopProtocol
 
 /**
@@ -194,13 +195,16 @@ class MainActivity : ComponentActivity() {
                     val frameColors = remember(currentTrack, playerStatus.positionMs) {
                         currentTrack?.colorsAt(playerStatus.positionMs)
                     }
+                    val playerBackground = MaterialTheme.colorScheme.background
+                    val playerBackgroundArgb = playerBackground.toArgb()
+                    val transparentArgb = playerBackground.copy(alpha = 0f).toArgb()
                     val ambientLeft by animateColorAsState(
-                        targetValue = frameColors?.first?.let { Color(it) } ?: Color.Black,
+                        targetValue = frameColors?.first?.let { Color(it) } ?: playerBackground,
                         animationSpec = tween(900),
                         label = "ambientLeft",
                     )
                     val ambientRight by animateColorAsState(
-                        targetValue = frameColors?.second?.let { Color(it) } ?: Color.Black,
+                        targetValue = frameColors?.second?.let { Color(it) } ?: playerBackground,
                         animationSpec = tween(900),
                         label = "ambientRight",
                     )
@@ -231,7 +235,7 @@ class MainActivity : ComponentActivity() {
                             listOf(ambientLeft, lerp(ambientLeft, ambientRight, 0.5f), ambientRight),
                         )
                     } else {
-                        Brush.horizontalGradient(listOf(Color.Black, Color.Black))
+                        Brush.horizontalGradient(listOf(playerBackground, playerBackground))
                     }
 
                     Box(
@@ -317,9 +321,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                     view.setShutterBackgroundColor(
                                         if (displayMode == VideoDisplayMode.AMBIENT) {
-                                            android.graphics.Color.TRANSPARENT
+                                            transparentArgb
                                         } else {
-                                            android.graphics.Color.BLACK
+                                            playerBackgroundArgb
                                         },
                                     )
                                 },
@@ -507,8 +511,7 @@ private fun StandbyPairingScreen(
                     Text(
                         text = deviceName,
                         color = colors.onSurface,
-                        fontSize = (30 * scale).sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineMedium.scaled(scale),
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -516,13 +519,13 @@ private fun StandbyPairingScreen(
                     Text(
                         text = stringResource(R.string.standby_no_videos),
                         color = colors.onSurfaceVariant,
-                        fontSize = (18 * scale).sp,
+                        style = MaterialTheme.typography.bodyLarge.scaled(scale),
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         text = stringResource(R.string.standby_enable_pairing_hint),
                         color = colors.onSurfaceVariant,
-                        fontSize = (15 * scale).sp,
+                        style = MaterialTheme.typography.bodyMedium.scaled(scale),
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -614,7 +617,7 @@ private fun StandbyQrCode(
     if (qrBitmap != null) {
         Surface(
             modifier = Modifier.size(qrSize),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.inverseSurface,
             shape = MaterialTheme.shapes.large,
         ) {
             Image(
@@ -640,7 +643,7 @@ private fun StandbyQrCode(
                 Text(
                     text = stringResource(R.string.settings_no_wifi),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = (14 * scale).sp,
+                    style = MaterialTheme.typography.bodySmall.scaled(scale),
                     textAlign = TextAlign.Center,
                 )
             }
@@ -668,8 +671,7 @@ private fun StandbyPairingDetails(
         Text(
             text = deviceName,
             color = colors.onSurface,
-            fontSize = (28 * scale).sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineMedium.scaled(scale),
             textAlign = textAlign,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -677,15 +679,13 @@ private fun StandbyPairingDetails(
         Text(
             text = stringResource(R.string.standby_no_videos_with_link),
             color = colors.onSurfaceVariant,
-            fontSize = (16 * scale).sp,
+            style = MaterialTheme.typography.bodyLarge.scaled(scale),
             textAlign = textAlign,
         )
         Text(
             text = endpointUrl,
             color = colors.primary,
-            fontSize = (20 * scale).sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.monoTitleMedium.scaled(scale),
             textAlign = textAlign,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -700,9 +700,7 @@ private fun StandbyPairingDetails(
                     pin.chunked(3).joinToString(" "),
                 ),
                 color = colors.onPrimaryContainer,
-                fontSize = (36 * scale).sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.monoHeadlineMedium.scaled(scale),
                 modifier = Modifier.padding(
                     horizontal = (16 * scale).dp,
                     vertical = (6 * scale).dp,
@@ -716,13 +714,13 @@ private fun StandbyPairingDetails(
                 pinSecondsLeft % 60,
             ),
             color = colors.onSurfaceVariant,
-            fontSize = (14 * scale).sp,
+            style = MaterialTheme.typography.bodySmall.scaled(scale),
             textAlign = textAlign,
         )
         Text(
             text = stringResource(R.string.standby_open_settings_hint),
             color = colors.onSurfaceVariant,
-            fontSize = (13 * scale).sp,
+            style = MaterialTheme.typography.labelSmall.scaled(scale),
             textAlign = textAlign,
         )
     }
