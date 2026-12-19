@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.screenloop.player.data.PairedClient
 import org.screenloop.player.data.PinState
+import org.screenloop.player.data.SideImageFit
+import org.screenloop.player.data.SideImageSlot
 import org.screenloop.player.data.VideoDisplayMode
 import org.screenloop.shared.PlayerStatusResponse
 import org.screenloop.shared.ScreenLoopProtocol
@@ -70,7 +72,14 @@ fun SettingsOverlay(
     logs: List<String>,
     pairingMode: Boolean,
     displayMode: VideoDisplayMode,
+    sideImages: Map<SideImageSlot, String>,
+    sideImageScale: Float,
+    sideImageFit: SideImageFit,
     onSelectDisplayMode: (VideoDisplayMode) -> Unit,
+    onPickSideImage: (SideImageSlot) -> Unit,
+    onClearSideImage: (SideImageSlot) -> Unit,
+    onChangeSideImageScale: (Float) -> Unit,
+    onSelectSideImageFit: (SideImageFit) -> Unit,
     onTogglePairingMode: (Boolean) -> Unit,
     onSaveDeviceName: (String) -> Unit,
     onRegeneratePin: () -> Unit,
@@ -330,6 +339,84 @@ fun SettingsOverlay(
                                 .fillMaxSize()
                                 .padding(20.dp),
                         ) {
+                            if (displayMode == VideoDisplayMode.AMBIENT) {
+                                Text(
+                                    text = "Imágenes laterales del modo ambiente",
+                                    color = Color.White,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TvActionButton(
+                                        label = if (sideImages.containsKey(SideImageSlot.LEFT)) {
+                                            "Cambiar izq."
+                                        } else {
+                                            "Elegir izq."
+                                        },
+                                        onClick = { onPickSideImage(SideImageSlot.LEFT) },
+                                    )
+                                    TvActionButton(
+                                        label = if (sideImages.containsKey(SideImageSlot.RIGHT)) {
+                                            "Cambiar der."
+                                        } else {
+                                            "Elegir der."
+                                        },
+                                        onClick = { onPickSideImage(SideImageSlot.RIGHT) },
+                                    )
+                                }
+                                if (sideImages.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (sideImages.containsKey(SideImageSlot.LEFT)) {
+                                            TvActionButton(
+                                                label = "Quitar izq.",
+                                                onClick = { onClearSideImage(SideImageSlot.LEFT) },
+                                            )
+                                        }
+                                        if (sideImages.containsKey(SideImageSlot.RIGHT)) {
+                                            TvActionButton(
+                                                label = "Quitar der.",
+                                                onClick = { onClearSideImage(SideImageSlot.RIGHT) },
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Tamaño", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                    TvActionButton(
+                                        label = "−",
+                                        onClick = { onChangeSideImageScale(sideImageScale - 0.1f) },
+                                    )
+                                    Text(
+                                        text = "${(sideImageScale * 100).toInt()}%",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                    )
+                                    TvActionButton(
+                                        label = "+",
+                                        onClick = { onChangeSideImageScale(sideImageScale + 0.1f) },
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Vista", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                    SideImageFit.entries.forEach { fit ->
+                                        TvActionButton(
+                                            label = if (sideImageFit == fit) {
+                                                "● ${fit.label}"
+                                            } else {
+                                                fit.label
+                                            },
+                                            isPrimary = sideImageFit == fit,
+                                            onClick = { onSelectSideImageFit(fit) },
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
                             Text(
                                 text = "Teléfonos vinculados (${pairedClients.size})",
                                 color = Color.White,

@@ -8,8 +8,12 @@ import org.screenloop.shared.CryptoManager
 import org.screenloop.shared.ScreenLoopJson
 import org.screenloop.shared.ScreenLoopProtocol
 import java.io.File
+import java.io.InputStream
 import java.security.SecureRandom
 import java.util.UUID
+
+private const val MIN_SIDE_IMAGE_SCALE = 0.4f
+private const val MAX_SIDE_IMAGE_SCALE = 1.6f
 
 @Serializable
 data class PairedClient(
@@ -25,6 +29,10 @@ data class DeviceConfigData(
     val deviceName: String,
     val clients: List<PairedClient> = emptyList(),
     val displayMode: String = VideoDisplayMode.ADJUST.storageKey,
+    val sideImageLeft: String = "",
+    val sideImageRight: String = "",
+    val sideImageScale: Float = 1f,
+    val sideImageFit: String = SideImageFit.FIT.storageKey,
 )
 
 data class PinState(
@@ -45,7 +53,7 @@ sealed interface PairAttemptResult {
  * and revocable Bearer tokens persisted on local storage.
  */
 class DeviceConfigStore(
-    configDir: File,
+    private val configDir: File,
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val crypto: CryptoManager = CryptoManager(configDir),
 ) {
@@ -70,12 +78,24 @@ class DeviceConfigStore(
     private val _displayMode = MutableStateFlow(VideoDisplayMode.ADJUST)
     val displayMode: StateFlow<VideoDisplayMode> = _displayMode.asStateFlow()
 
+    private val _sideImages = MutableStateFlow<Map<SideImageSlot, String>>(emptyMap())
+    val sideImages: StateFlow<Map<SideImageSlot, String>> = _sideImages.asStateFlow()
+
+    private val _sideImageScale = MutableStateFlow(1f)
+    val sideImageScale: StateFlow<Float> = _sideImageScale.asStateFlow()
+
+    private val _sideImageFit = MutableStateFlow(SideImageFit.FIT)
+    val sideImageFit: StateFlow<SideImageFit> = _sideImageFit.asStateFlow()
+
     init {
         configDir.mkdirs()
         config = loadOrCreateConfig()
         _deviceName.value = config.deviceName
         _pairedClients.value = config.clients
         _displayMode.value = VideoDisplayMode.fromKey(config.displayMode)
+        _sideImageScale.value = config.sideImageScale.coerceIn(MIN_SIDE_IMAGE_SCALE, MAX_SIDE_IMAGE_SCALE)
+        _sideImageFit.value = SideImageFit.fromKey(config.sideImageFit)
+        publishSideImagesLocked()
     }
 
     val deviceId: String
@@ -102,6 +122,83 @@ class DeviceConfigStore(
             saveConfigLocked()
             _displayMode.value = mode
         }
+    }
+
+    /**
+     * Copia una imagen elegida por el usuario a la carpeta privada y la asigna
+     * a una ranura lateral.
+     *
+     * @param slot lado izquierdo o derecho.
+     * @param input flujo de la imagen seleccionada.
+     */
+    fun saveSideImage(slot: SideImageSlot, input: InputStream) {
+        synchronized(lock) {
+            val fileName = "side_image_${slot.index}"
+            val target = File(configDir, fileName)
+            input.use { source ->
+                target.outputStream().use { destination -> source.copyTo(destination) }
+            }
+            config = when (slot) {
+                SideImageSlot.LEFT -> config.copy(sideImageLeft = fileName)
+                SideImageSlot.RIGHT -> config.copy(sideImageRight = fileName)
+            }
+            saveConfigLocked()
+            publishSideImagesLocked()
+        }
+    }
+
+    /** Quita la imagen lateral de una ranura y borra su archivo. */
+    fun clearSideImage(slot: SideImageSlot) {
+        synchronized(lock) {
+            val currentName = when (slot) {
+                SideImageSlot.LEFT -> config.sideImageLeft
+                SideImageSlot.RIGHT -> config.sideImageRight
+            }
+            if (currentName.isNotBlank()) File(configDir, currentName).delete()
+            config = when (slot) {
+                SideImageSlot.LEFT -> config.copy(sideImageLeft = "")
+                SideImageSlot.RIGHT -> config.copy(sideImageRight = "")
+            }
+            saveConfigLocked()
+            publishSideImagesLocked()
+        }
+    }
+
+    /**
+     * Ajusta el tamaño de las imágenes laterales.
+     *
+     * @param scale factor entre [MIN_SIDE_IMAGE_SCALE] y [MAX_SIDE_IMAGE_SCALE].
+     */
+    fun setSideImageScale(scale: Float) {
+        val clamped = scale.coerceIn(MIN_SIDE_IMAGE_SCALE, MAX_SIDE_IMAGE_SCALE)
+        synchronized(lock) {
+            config = config.copy(sideImageScale = clamped)
+            saveConfigLocked()
+            _sideImageScale.value = clamped
+        }
+    }
+
+    /** Cambia la forma de encaje de las imágenes laterales. */
+    fun setSideImageFit(fit: SideImageFit) {
+        synchronized(lock) {
+            config = config.copy(sideImageFit = fit.storageKey)
+            saveConfigLocked()
+            _sideImageFit.value = fit
+        }
+    }
+
+    private fun publishSideImagesLocked() {
+        val paths = buildMap {
+            config.sideImageLeft.takeIf { it.isNotBlank() }?.let { name ->
+                val file = File(configDir, name)
+                if (file.exists()) put(SideImageSlot.LEFT, file.absolutePath)
+            }
+            config.sideImageRight.takeIf { it.isNotBlank() }?.let { name ->
+                val file = File(configDir, name)
+                if (file.exists()) put(SideImageSlot.RIGHT, file.absolutePath)
+            }
+        }
+        _sideImages.value = paths
     }
 
     fun getOrRefreshActivePin(): PinState {
