@@ -41,6 +41,7 @@ class PlayerController(
     private var player: ExoPlayer? = null
     private var watchdogJob: Job? = null
     private var playlistObserverJob: Job? = null
+    private var statusTickerJob: Job? = null
 
     private var inForeground: Boolean = false
     private var userPaused: Boolean = false
@@ -80,6 +81,13 @@ class PlayerController(
                 delay(10_000L)
                 runWatchdogCheck()
                 publishStatus()
+            }
+        }
+
+        statusTickerJob = scope.launch {
+            while (isActive) {
+                delay(1000L)
+                if (inForeground) publishStatus()
             }
         }
 
@@ -167,6 +175,8 @@ class PlayerController(
         watchdogJob = null
         playlistObserverJob?.cancel()
         playlistObserverJob = null
+        statusTickerJob?.cancel()
+        statusTickerJob = null
         player?.removeListener(playerListener)
         player?.release()
         player = null

@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.screenloop.player.R
+import org.screenloop.player.data.AmbientColorExtractor
 import org.screenloop.player.data.AppLogger
 import org.screenloop.player.data.DeviceConfigStore
 import org.screenloop.player.data.MediaStorageManager
@@ -52,6 +53,9 @@ class SignageService : Service() {
     @Inject
     lateinit var playerController: PlayerController
 
+    @Inject
+    lateinit var ambientColorExtractor: AmbientColorExtractor
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var server: ScreenLoopServer? = null
     private var nsdBroadcaster: NsdBroadcaster? = null
@@ -77,6 +81,7 @@ class SignageService : Service() {
             storageManager = storageManager,
             playlistRepository = playlistRepository,
             playerController = playerController,
+            ambientColorExtractor = ambientColorExtractor,
             logger = logger,
         ).also { it.start() }
 

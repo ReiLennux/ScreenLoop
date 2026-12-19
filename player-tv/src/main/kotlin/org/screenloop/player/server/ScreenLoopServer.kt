@@ -20,6 +20,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
 import org.screenloop.player.BuildConfig
+import org.screenloop.player.data.AmbientColorExtractor
 import org.screenloop.player.data.AppLogger
 import org.screenloop.player.data.ChunkWriteResult
 import org.screenloop.player.data.DeviceConfigStore
@@ -46,6 +47,7 @@ class ScreenLoopServer(
     private val storageManager: MediaStorageManager,
     private val playlistRepository: PlaylistRepository,
     private val playerController: PlayerController,
+    private val ambientColorExtractor: AmbientColorExtractor,
     private val logger: AppLogger,
 ) {
     private var server: EmbeddedServer<*, *>? = null
@@ -181,6 +183,10 @@ class ScreenLoopServer(
                                         fileName = video.fileName,
                                         title = video.title,
                                     )
+                                    ambientColorExtractor.schedule(
+                                        videoId = video.id,
+                                        file = storageManager.resolveVideoFile(video.fileName),
+                                    )
                                 }
                                 logger.info("Upload", "Upload completed for $id ('$title')")
                                 call.respond(HttpStatusCode.OK, result.status)
@@ -219,6 +225,7 @@ class ScreenLoopServer(
                     val id = call.parameters["id"].orEmpty()
                     playlistRepository.removeVideo(id)
                     val deleted = storageManager.deleteVideo(id)
+                    ambientColorExtractor.remove(id)
                     if (deleted) {
                         call.respond(HttpStatusCode.OK, mapOf("deleted" to id))
                     } else {
