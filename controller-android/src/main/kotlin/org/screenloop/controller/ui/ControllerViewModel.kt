@@ -1,13 +1,15 @@
 package org.screenloop.controller.ui
 
-import android.app.Application
+import android.content.Context
 import android.net.Uri
 import android.os.Build
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,15 +17,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.screenloop.controller.ControllerApp
 import org.screenloop.controller.data.DiscoveredTv
+import org.screenloop.controller.data.NsdDiscoveryManager
 import org.screenloop.controller.data.SavedScreen
+import org.screenloop.controller.data.ScreenRepository
+import org.screenloop.controller.data.TvApiClient
 import org.screenloop.controller.upload.VideoUploadWorker
 import org.screenloop.shared.DeviceInfoResponse
 import org.screenloop.shared.PlayerStatusResponse
 import org.screenloop.shared.PlaylistItem
 import org.screenloop.shared.ScreenLoopProtocol
 import java.util.UUID
+import javax.inject.Inject
 
 data class PairTarget(
     val host: String,
@@ -47,18 +52,29 @@ data class ScreenDetailUiState(
     val error: String? = null,
 )
 
-class ControllerViewModel(application: Application) : AndroidViewModel(application) {
+/**
+ * Estado y acciones de la pantalla de control.
+ *
+ * Hilt inyecta los repositorios y el cliente de la API desde `di/AppModule`, así
+ * que el ViewModel ya no depende de la clase Application.
+ */
+@HiltViewModel
+class ControllerViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val screenRepository: ScreenRepository,
+    private val nsdDiscoveryManager: NsdDiscoveryManager,
+    private val apiClient: TvApiClient,
+) : ViewModel() {
 
-    private val app = application as ControllerApp
-    private val workManager = WorkManager.getInstance(application)
+    private val workManager = WorkManager.getInstance(context)
 
-    val savedScreens: StateFlow<List<SavedScreen>> = app.screenRepository.screens
+    val savedScreens: StateFlow<List<SavedScreen>> = screenRepository.screens
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val discoveredTvs: StateFlow<List<DiscoveredTv>> = app.nsdDiscoveryManager.discovered
+    val discoveredTvs: StateFlow<List<DiscoveredTv>> = nsdDiscoveryManager.discovered
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val isScanning: StateFlow<Boolean> = app.nsdDiscoveryManager.isScanning
+    val isScanning: StateFlow<Boolean> = nsdDiscoveryManager.isScanning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     private val _pairTarget = MutableStateFlow<PairTarget?>(null)
@@ -82,9 +98,9 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
     private var lastHandledWorkId: UUID? = null
     private var lastHandledWorkState: WorkInfo.State? = null
 
-    fun startDiscovery() = app.nsdDiscoveryManager.startDiscovery()
+    fun startDiscovery() = nsdDiscoveryManager.startDiscovery()
 
-    fun stopDiscovery() = app.nsdDiscoveryManager.stopDiscovery()
+    fun stopDiscovery() = nsdDiscoveryManager.stopDiscovery()
 
     fun openPairDialog(host: String, port: Int, label: String) {
         _pairingError.value = null
@@ -109,7 +125,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
             _pairingError.value = null
             try {
                 val myDevice = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
-                val res = app.apiClient.pair(
+                val res = apiClient.pair(
                     host = target.host,
                     port = target.port,
                     pin = pin.trim(),
@@ -122,7 +138,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
                     port = target.port,
                     token = res.token,
                 )
-                app.screenRepository.upsertScreen(saved)
+                screenRepository.upsertScreen(saved)
                 _pairTarget.value = null
                 selectScreen(saved)
             } catch (e: Exception) {
@@ -146,7 +162,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun removeSavedScreen(deviceId: String) {
-        app.screenRepository.removeScreen(deviceId)
+        screenRepository.removeScreen(deviceId)
         if (_detailState.value?.screen?.deviceId == deviceId) {
             closeDetail()
         }
@@ -157,14 +173,14 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             _detailState.value = current.copy(isLoading = true, error = null)
             try {
-                val info = app.apiClient.getInfo(current.screen.host, current.screen.port)
-                val playlist = app.apiClient.getPlaylist(current.screen)
-                val status = app.apiClient.getPlayerStatus(current.screen)
+                val info = apiClient.getInfo(current.screen.host, current.screen.port)
+                val playlist = apiClient.getPlaylist(current.screen)
+                val status = apiClient.getPlayerStatus(current.screen)
                 val updatedScreen = current.screen.copy(
                     name = info.deviceName,
                     lastConnectedEpochMs = System.currentTimeMillis(),
                 )
-                app.screenRepository.upsertScreen(updatedScreen)
+                screenRepository.upsertScreen(updatedScreen)
                 _detailState.value = ScreenDetailUiState(
                     screen = updatedScreen,
                     info = info,
@@ -185,7 +201,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         val current = _detailState.value ?: return
         viewModelScope.launch {
             try {
-                val status = app.apiClient.sendPlayerAction(current.screen, action)
+                val status = apiClient.sendPlayerAction(current.screen, action)
                 _detailState.value = _detailState.value?.copy(playerStatus = status, error = null)
             } catch (e: Exception) {
                 _detailState.value = _detailState.value?.copy(error = e.message)
@@ -215,7 +231,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         val current = _detailState.value ?: return
         viewModelScope.launch {
             try {
-                app.apiClient.deleteVideo(current.screen, videoId)
+                apiClient.deleteVideo(current.screen, videoId)
                 refreshDetail()
             } catch (e: Exception) {
                 _detailState.value = _detailState.value?.copy(error = e.message)
@@ -260,7 +276,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         _detailState.value = current.copy(playlistItems = items)
         viewModelScope.launch {
             try {
-                val updated = app.apiClient.updatePlaylist(current.screen, items)
+                val updated = apiClient.updatePlaylist(current.screen, items)
                 _detailState.value = _detailState.value?.copy(
                     playlistItems = updated.items,
                     error = null,
