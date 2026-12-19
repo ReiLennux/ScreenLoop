@@ -1,6 +1,6 @@
 [versions]
-agp = "8.8.0"
-kotlin = "2.1.0"
+agp = "9.5.3"
+kotlin = "2.2.21"
 kotlinxSerialization = "1.8.0"
 kotlinxCoroutines = "1.10.1"
 ktor = "3.1.0"
@@ -9,13 +9,16 @@ coreKtx = "1.15.0"
 appcompat = "1.7.0"
 activityCompose = "1.10.0"
 lifecycle = "2.8.7"
-composeBom = "2025.02.00"
+composeBom = "2026.12.00"
 work = "2.10.0"
 okhttp = "4.12.0"
 zxingCore = "3.5.3"
 zxingEmbedded = "4.3.0"
 desugarJdkLibs = "2.1.5"
 junit = "4.13.2"
+hilt = "2.61"
+androidxHilt = "1.4.0"
+ksp = "2.3.16"
 
 [libraries]
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
@@ -54,9 +57,15 @@ zxing-android-embedded = { module = "com.journeyapps:zxing-android-embedded", ve
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
+hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
+androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidxHilt" }
+androidx-hilt-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidxHilt" }
+
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }

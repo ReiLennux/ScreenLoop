@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
+import org.screenloop.shared.CryptoManager
 import org.screenloop.shared.ScreenLoopJson
 import java.io.File
 
@@ -24,8 +25,14 @@ private data class SavedScreensDocument(
 
 /**
  * Stores paired Fire TVs and their Bearer tokens locally on the controller phone.
+ *
+ * The JSON file is stored encrypted with AES-GCM so Bearer tokens are not kept
+ * in plaintext on disk. Existing plaintext files are migrated on first load.
  */
-class ScreenRepository(baseDir: File) {
+class ScreenRepository(
+    baseDir: File,
+    private val crypto: CryptoManager = CryptoManager(baseDir),
+) {
     private val lock = Any()
     private val file = File(baseDir, "screens.json")
 
@@ -59,21 +66,31 @@ class ScreenRepository(baseDir: File) {
 
     private fun loadFromDisk(): List<SavedScreen> {
         if (!file.exists()) return emptyList()
-        return runCatching {
-            ScreenLoopJson.instance
-                .decodeFromString(SavedScreensDocument.serializer(), file.readText())
-                .screens
-        }.getOrDefault(emptyList())
+        val raw = file.readBytes()
+
+        val decrypted = runCatching { crypto.decrypt(raw).decodeToString() }.getOrNull()
+        if (decrypted != null) {
+            return runCatching { decode(decrypted) }.getOrDefault(emptyList())
+        }
+
+        // Archivo legado en texto plano: se lee una vez y se regraba cifrado.
+        val legacy = runCatching { decode(raw.decodeToString()) }.getOrNull() ?: return emptyList()
+        synchronized(lock) { writeToDiskLocked(legacy) }
+        return legacy
     }
+
+    private fun decode(json: String): List<SavedScreen> =
+        ScreenLoopJson.instance
+            .decodeFromString(SavedScreensDocument.serializer(), json)
+            .screens
 
     private fun writeToDiskLocked(screens: List<SavedScreen>) {
         val tmp = File(file.parentFile, "${file.name}.tmp")
-        tmp.writeText(
-            ScreenLoopJson.instance.encodeToString(
-                SavedScreensDocument.serializer(),
-                SavedScreensDocument(screens),
-            ),
+        val plaintext = ScreenLoopJson.instance.encodeToString(
+            SavedScreensDocument.serializer(),
+            SavedScreensDocument(screens),
         )
+        tmp.writeBytes(crypto.encrypt(plaintext.encodeToByteArray()))
         if (!tmp.renameTo(file)) {
             tmp.copyTo(file, overwrite = true)
             tmp.delete()

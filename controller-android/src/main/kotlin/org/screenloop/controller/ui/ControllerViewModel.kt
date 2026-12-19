@@ -1,13 +1,15 @@
 package org.screenloop.controller.ui
 
-import android.app.Application
+import android.content.Context
 import android.net.Uri
 import android.os.Build
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,15 +17,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.screenloop.controller.ControllerApp
+import org.screenloop.controller.R
 import org.screenloop.controller.data.DiscoveredTv
+import org.screenloop.controller.data.NsdDiscoveryManager
 import org.screenloop.controller.data.SavedScreen
+import org.screenloop.controller.data.ScreenRepository
+import org.screenloop.controller.data.TvApiClient
 import org.screenloop.controller.upload.VideoUploadWorker
 import org.screenloop.shared.DeviceInfoResponse
 import org.screenloop.shared.PlayerStatusResponse
 import org.screenloop.shared.PlaylistItem
+import org.screenloop.shared.Response
 import org.screenloop.shared.ScreenLoopProtocol
 import java.util.UUID
+import javax.inject.Inject
 
 data class PairTarget(
     val host: String,
@@ -43,32 +50,52 @@ data class ScreenDetailUiState(
     val info: DeviceInfoResponse? = null,
     val playerStatus: PlayerStatusResponse? = null,
     val playlistItems: List<PlaylistItem> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null,
+    val status: Response<Unit> = Response.Idle,
 )
 
-class ControllerViewModel(application: Application) : AndroidViewModel(application) {
+/**
+ * Estado y acciones de la pantalla de control.
+ *
+ * Hilt inyecta los repositorios y el cliente de la API desde `di/AppModule`, así
+ * que el ViewModel ya no depende de la clase Application.
+ */
+@HiltViewModel
+class ControllerViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val screenRepository: ScreenRepository,
+    private val nsdDiscoveryManager: NsdDiscoveryManager,
+    private val apiClient: TvApiClient,
+    private val validations: Validations,
+) : ViewModel() {
 
-    private val app = application as ControllerApp
-    private val workManager = WorkManager.getInstance(application)
+    private val workManager = WorkManager.getInstance(context)
 
-    val savedScreens: StateFlow<List<SavedScreen>> = app.screenRepository.screens
+    val savedScreens: StateFlow<List<SavedScreen>> = screenRepository.screens
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val discoveredTvs: StateFlow<List<DiscoveredTv>> = app.nsdDiscoveryManager.discovered
+    val discoveredTvs: StateFlow<List<DiscoveredTv>> = nsdDiscoveryManager.discovered
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val isScanning: StateFlow<Boolean> = app.nsdDiscoveryManager.isScanning
+    val isScanning: StateFlow<Boolean> = nsdDiscoveryManager.isScanning
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    private val _showManualAddressDialog = MutableStateFlow(false)
+    val showManualAddressDialog: StateFlow<Boolean> = _showManualAddressDialog.asStateFlow()
+
+    private val _manualAddress = MutableStateFlow("")
+    val manualAddress: StateFlow<String> = _manualAddress.asStateFlow()
+
+    private val _manualAddressError = MutableStateFlow<String?>(null)
+    val manualAddressError: StateFlow<String?> = _manualAddressError.asStateFlow()
 
     private val _pairTarget = MutableStateFlow<PairTarget?>(null)
     val pairTarget: StateFlow<PairTarget?> = _pairTarget.asStateFlow()
 
-    private val _pairingError = MutableStateFlow<String?>(null)
-    val pairingError: StateFlow<String?> = _pairingError.asStateFlow()
+    private val _pairingPin = MutableStateFlow("")
+    val pairingPin: StateFlow<String> = _pairingPin.asStateFlow()
 
-    private val _isPairing = MutableStateFlow(false)
-    val isPairing: StateFlow<Boolean> = _isPairing.asStateFlow()
+    private val _pairing = MutableStateFlow<Response<Unit>>(Response.Idle)
+    val pairing: StateFlow<Response<Unit>> = _pairing.asStateFlow()
 
     private val _detailState = MutableStateFlow<ScreenDetailUiState?>(null)
     val detailState: StateFlow<ScreenDetailUiState?> = _detailState.asStateFlow()
@@ -82,37 +109,109 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
     private var lastHandledWorkId: UUID? = null
     private var lastHandledWorkState: WorkInfo.State? = null
 
-    fun startDiscovery() = app.nsdDiscoveryManager.startDiscovery()
+    fun startDiscovery() = nsdDiscoveryManager.startDiscovery()
 
-    fun stopDiscovery() = app.nsdDiscoveryManager.stopDiscovery()
+    fun stopDiscovery() = nsdDiscoveryManager.stopDiscovery()
 
-    fun openPairDialog(host: String, port: Int, label: String) {
-        _pairingError.value = null
-        _pairTarget.value = PairTarget(host = host, port = port, label = label)
+    /**
+     * Única puerta de entrada de los formularios de conexión.
+     *
+     * @param event evento emitido por la UI.
+     */
+    fun onEvent(event: ScreensFormEvent) {
+        when (event) {
+            ScreensFormEvent.ManualAddressDialogOpened -> {
+                _manualAddress.value = ""
+                _manualAddressError.value = null
+                _showManualAddressDialog.value = true
+            }
+
+            ScreensFormEvent.ManualAddressDialogClosed -> {
+                _showManualAddressDialog.value = false
+                _manualAddressError.value = null
+            }
+
+            is ScreensFormEvent.ManualAddressChanged -> {
+                _manualAddress.value = event.value
+                _manualAddressError.value = null
+            }
+
+            ScreensFormEvent.ManualAddressSubmitted -> submitManualAddress()
+
+            is ScreensFormEvent.PairRequested ->
+                openPairDialog(event.host, event.port, event.label)
+
+            is ScreensFormEvent.PinChanged -> {
+                _pairingPin.value = event.value
+                    .filter { it.isDigit() }
+                    .take(Validations.PIN_LENGTH)
+                if (_pairing.value is Response.Error) _pairing.value = Response.Idle
+            }
+
+            ScreensFormEvent.PinSubmitted -> submitPairing()
+
+            ScreensFormEvent.PairingDismissed -> dismissPairDialog()
+        }
     }
 
+    /**
+     * Valida la dirección escrita y abre el diálogo de emparejamiento.
+     * La dirección inválida deja el mensaje en [manualAddressError].
+     */
+    private fun submitManualAddress() {
+        val result = validations.address(_manualAddress.value)
+        if (!result.successful) {
+            _manualAddressError.value = result.errorMessage
+            return
+        }
+        val parsed = ScreenLoopProtocol.parseEndpoint(_manualAddress.value) ?: return
+        _showManualAddressDialog.value = false
+        _manualAddress.value = ""
+        openPairDialog(parsed.host, parsed.port, "${parsed.host}:${parsed.port}")
+    }
+
+    /**
+     * Abre el diálogo de emparejamiento para una dirección ya conocida, por
+     * ejemplo la que devuelve el escáner QR.
+     *
+     * @param rawInput dirección escrita o escaneada.
+     * @return `true` si la dirección era válida y se abrió el diálogo.
+     */
     fun openPairFromAddressInput(rawInput: String): Boolean {
+        if (!validations.address(rawInput).successful) return false
         val parsed = ScreenLoopProtocol.parseEndpoint(rawInput) ?: return false
         openPairDialog(parsed.host, parsed.port, "${parsed.host}:${parsed.port}")
         return true
     }
 
-    fun dismissPairDialog() {
-        _pairTarget.value = null
-        _pairingError.value = null
+    private fun openPairDialog(host: String, port: Int, label: String) {
+        _pairing.value = Response.Idle
+        _pairingPin.value = ""
+        _pairTarget.value = PairTarget(host = host, port = port, label = label)
     }
 
-    fun submitPairing(pin: String) {
+    private fun dismissPairDialog() {
+        _pairTarget.value = null
+        _pairing.value = Response.Idle
+        _pairingPin.value = ""
+    }
+
+    /** Valida el PIN y lanza el emparejamiento contra la TV. */
+    private fun submitPairing() {
         val target = _pairTarget.value ?: return
+        val pinResult = validations.pairingPin(_pairingPin.value)
+        if (!pinResult.successful) {
+            _pairing.value = Response.Error(pinResult.errorMessage ?: "")
+            return
+        }
+        _pairing.value = Response.Loading
         viewModelScope.launch {
-            _isPairing.value = true
-            _pairingError.value = null
             try {
                 val myDevice = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
-                val res = app.apiClient.pair(
+                val res = apiClient.pair(
                     host = target.host,
                     port = target.port,
-                    pin = pin.trim(),
+                    pin = _pairingPin.value.trim(),
                     myDeviceName = myDevice,
                 )
                 val saved = SavedScreen(
@@ -122,19 +221,22 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
                     port = target.port,
                     token = res.token,
                 )
-                app.screenRepository.upsertScreen(saved)
+                screenRepository.upsertScreen(saved)
                 _pairTarget.value = null
+                _pairingPin.value = ""
+                _pairing.value = Response.Success(Unit)
                 selectScreen(saved)
             } catch (e: Exception) {
-                _pairingError.value = e.message ?: "No se pudo vincular con la TV"
-            } finally {
-                _isPairing.value = false
+                _pairing.value = Response.Error(
+                    message = e.message ?: context.getString(R.string.error_pair_failed),
+                    cause = e,
+                )
             }
         }
     }
 
     fun selectScreen(screen: SavedScreen) {
-        _detailState.value = ScreenDetailUiState(screen = screen, isLoading = true)
+        _detailState.value = ScreenDetailUiState(screen = screen, status = Response.Loading)
         observeUploadsForScreen(screen.deviceId)
         refreshDetail()
     }
@@ -146,7 +248,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun removeSavedScreen(deviceId: String) {
-        app.screenRepository.removeScreen(deviceId)
+        screenRepository.removeScreen(deviceId)
         if (_detailState.value?.screen?.deviceId == deviceId) {
             closeDetail()
         }
@@ -155,27 +257,30 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
     fun refreshDetail() {
         val current = _detailState.value ?: return
         viewModelScope.launch {
-            _detailState.value = current.copy(isLoading = true, error = null)
+            _detailState.value = current.copy(status = Response.Loading)
             try {
-                val info = app.apiClient.getInfo(current.screen.host, current.screen.port)
-                val playlist = app.apiClient.getPlaylist(current.screen)
-                val status = app.apiClient.getPlayerStatus(current.screen)
+                val info = apiClient.getInfo(current.screen.host, current.screen.port)
+                val playlist = apiClient.getPlaylist(current.screen)
+                val status = apiClient.getPlayerStatus(current.screen)
                 val updatedScreen = current.screen.copy(
                     name = info.deviceName,
                     lastConnectedEpochMs = System.currentTimeMillis(),
                 )
-                app.screenRepository.upsertScreen(updatedScreen)
+                screenRepository.upsertScreen(updatedScreen)
                 _detailState.value = ScreenDetailUiState(
                     screen = updatedScreen,
                     info = info,
                     playerStatus = status,
                     playlistItems = playlist.items,
-                    isLoading = false,
+                    status = Response.Success(Unit),
                 )
             } catch (e: Exception) {
                 _detailState.value = current.copy(
-                    isLoading = false,
-                    error = e.message ?: "Sin conexión con ${current.screen.name}",
+                    status = Response.Error(
+                        message = e.message
+                            ?: context.getString(R.string.error_no_connection, current.screen.name),
+                        cause = e,
+                    ),
                 )
             }
         }
@@ -185,10 +290,18 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         val current = _detailState.value ?: return
         viewModelScope.launch {
             try {
-                val status = app.apiClient.sendPlayerAction(current.screen, action)
-                _detailState.value = _detailState.value?.copy(playerStatus = status, error = null)
+                val status = apiClient.sendPlayerAction(current.screen, action)
+                _detailState.value = _detailState.value?.copy(
+                    playerStatus = status,
+                    status = Response.Idle,
+                )
             } catch (e: Exception) {
-                _detailState.value = _detailState.value?.copy(error = e.message)
+                _detailState.value = _detailState.value?.copy(
+                    status = Response.Error(
+                        e.message ?: context.getString(R.string.error_command_failed),
+                        e,
+                    ),
+                )
             }
         }
     }
@@ -215,10 +328,15 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         val current = _detailState.value ?: return
         viewModelScope.launch {
             try {
-                app.apiClient.deleteVideo(current.screen, videoId)
+                apiClient.deleteVideo(current.screen, videoId)
                 refreshDetail()
             } catch (e: Exception) {
-                _detailState.value = _detailState.value?.copy(error = e.message)
+                _detailState.value = _detailState.value?.copy(
+                    status = Response.Error(
+                        e.message ?: context.getString(R.string.error_delete_video_failed),
+                        e,
+                    ),
+                )
             }
         }
     }
@@ -227,7 +345,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         val screen = _detailState.value?.screen ?: return
         val tag = uploadTag(screen.deviceId)
         val videoId = UUID.randomUUID().toString().replace("-", "").take(12)
-        val cleanTitle = title.trim().ifBlank { "Video" }
+        val cleanTitle = title.trim().ifBlank { context.getString(R.string.default_video_title) }
         val request = OneTimeWorkRequestBuilder<VideoUploadWorker>()
             .setInputData(
                 VideoUploadWorker.buildInputData(
@@ -260,13 +378,18 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
         _detailState.value = current.copy(playlistItems = items)
         viewModelScope.launch {
             try {
-                val updated = app.apiClient.updatePlaylist(current.screen, items)
+                val updated = apiClient.updatePlaylist(current.screen, items)
                 _detailState.value = _detailState.value?.copy(
                     playlistItems = updated.items,
-                    error = null,
+                    status = Response.Idle,
                 )
             } catch (e: Exception) {
-                _detailState.value = _detailState.value?.copy(error = e.message)
+                _detailState.value = _detailState.value?.copy(
+                    status = Response.Error(
+                        e.message ?: context.getString(R.string.error_update_playlist_failed),
+                        e,
+                    ),
+                )
             }
         }
     }
@@ -296,7 +419,7 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
                         val pct = work.progress.getInt(VideoUploadWorker.KEY_PROGRESS, 0)
                         val title = work.progress.getString(VideoUploadWorker.KEY_VIDEO_TITLE)
                             ?: uploadTitles[work.id]
-                            ?: "Video"
+                            ?: context.getString(R.string.default_video_title)
                         _uploadState.value = UploadProgressUi(
                             title = title,
                             percent = pct,
@@ -318,12 +441,13 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
                             lastHandledWorkId = work.id
                             lastHandledWorkState = work.state
                             val err = work.outputData.getString(VideoUploadWorker.KEY_ERROR)
-                                ?: "Error al subir"
+                                ?: context.getString(R.string.upload_title_error)
                             _uploadState.value = UploadProgressUi(
-                                title = uploadTitles[work.id] ?: "Subida fallida",
+                                title = uploadTitles[work.id]
+                                    ?: context.getString(R.string.upload_title_failed),
                                 percent = 0,
                                 isRunning = false,
-                                error = "No se pudo subir el video: $err",
+                                error = context.getString(R.string.upload_error_failed, err),
                             )
                         }
                     }
@@ -333,10 +457,11 @@ class ControllerViewModel(application: Application) : AndroidViewModel(applicati
                             lastHandledWorkId = work.id
                             lastHandledWorkState = work.state
                             _uploadState.value = UploadProgressUi(
-                                title = uploadTitles[work.id] ?: "Subida cancelada",
+                                title = uploadTitles[work.id]
+                                    ?: context.getString(R.string.upload_title_cancelled),
                                 percent = 0,
                                 isRunning = false,
-                                error = "La subida fue cancelada",
+                                error = context.getString(R.string.upload_error_cancelled),
                             )
                         }
                     }

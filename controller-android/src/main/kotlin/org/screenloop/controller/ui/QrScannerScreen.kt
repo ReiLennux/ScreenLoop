@@ -38,9 +38,10 @@ import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -75,6 +77,7 @@ import com.journeyapps.barcodescanner.BarcodeCallback
 import com.journeyapps.barcodescanner.BarcodeResult
 import com.journeyapps.barcodescanner.BarcodeView
 import kotlinx.coroutines.delay
+import org.screenloop.controller.R
 import org.screenloop.shared.ScreenLoopProtocol
 
 private enum class ScanStatus { Scanning, InvalidCode, Connecting }
@@ -150,6 +153,7 @@ fun QrScannerScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ScannerContent(
     onBack: () -> Unit,
@@ -250,7 +254,7 @@ private fun ScannerContent(
                 IconButton(onClick = onBack) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Volver",
+                        contentDescription = stringResource(R.string.cd_back),
                         tint = Color.White,
                     )
                 }
@@ -263,7 +267,9 @@ private fun ScannerContent(
                 ) {
                     Icon(
                         if (torchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
-                        contentDescription = if (torchOn) "Apagar linterna" else "Encender linterna",
+                        contentDescription = stringResource(
+                            if (torchOn) R.string.cd_torch_off else R.string.cd_torch_on,
+                        ),
                         tint = Color.White,
                     )
                 }
@@ -278,20 +284,19 @@ private fun ScannerContent(
             ) {
                 when (status) {
                     ScanStatus.Scanning ->
-                        ScannerHint("Apunta al código QR de la TV")
+                        ScannerHint(stringResource(R.string.qr_hint))
                     ScanStatus.InvalidCode ->
                         ScannerHint(
-                            text = "Este código no es de una pantalla ScreenLoop",
+                            text = stringResource(R.string.qr_not_screenloop),
                             textColor = MaterialTheme.colorScheme.error,
                         )
                     ScanStatus.Connecting -> {
-                        CircularProgressIndicator(
+                        LoadingIndicator(
                             modifier = Modifier.size(28.dp),
                             color = Color.White,
-                            strokeWidth = 3.dp,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        ScannerHint("Conectando…")
+                        ScannerHint(stringResource(R.string.qr_connecting))
                     }
                 }
             }
@@ -306,7 +311,7 @@ private fun ScannerContent(
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
             ) {
-                Text("Ingresar IP o PIN manualmente")
+                Text(stringResource(R.string.action_enter_ip_pin))
             }
         }
     }
@@ -353,30 +358,30 @@ private fun CameraPermissionScreen(
         )
         Spacer(modifier = Modifier.height(20.dp))
         Text(
-            text = "Se necesita el permiso de cámara",
+            text = stringResource(R.string.permission_camera_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            text = "ScreenLoop usa la cámara para escanear el código QR que muestra tu Fire TV. " +
-                "Si lo denegaste, activa el permiso de cámara en los ajustes de la app para poder " +
-                "escanear.",
+            text = stringResource(R.string.permission_camera_message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = onOpenSettings) {
-            Text("Abrir ajustes de la app")
+            Text(stringResource(R.string.action_open_app_settings))
         }
         if (canAskAgain) {
             Spacer(modifier = Modifier.height(8.dp))
-            TextButton(onClick = onGrantAccess) { Text("Permitir acceso") }
+            TextButton(onClick = onGrantAccess) {
+                Text(stringResource(R.string.action_allow_access))
+            }
         }
         Spacer(modifier = Modifier.height(8.dp))
-        TextButton(onClick = onBack) { Text("Volver") }
+        TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
     }
 }
 

@@ -1,25 +1,25 @@
 package org.screenloop.controller
 
 import android.app.Application
-import org.screenloop.controller.data.NsdDiscoveryManager
-import org.screenloop.controller.data.ScreenRepository
-import org.screenloop.controller.data.TvApiClient
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
 
-class ControllerApp : Application() {
+/**
+ * Application de ScreenLoop Control.
+ *
+ * Hilt es la raíz de composición: los objetos de `data/` y `upload/` se crean en
+ * `di/AppModule` y se inyectan en la Activity, el ViewModel y los workers.
+ * También aporta la factoría de workers a WorkManager para que los de subida
+ * reciban sus dependencias por inyección.
+ */
+@HiltAndroidApp
+class ControllerApp : Application(), Configuration.Provider {
 
-    lateinit var screenRepository: ScreenRepository
-        private set
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
 
-    lateinit var apiClient: TvApiClient
-        private set
-
-    lateinit var nsdDiscoveryManager: NsdDiscoveryManager
-        private set
-
-    override fun onCreate() {
-        super.onCreate()
-        screenRepository = ScreenRepository(filesDir)
-        apiClient = TvApiClient()
-        nsdDiscoveryManager = NsdDiscoveryManager(applicationContext)
-    }
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 }

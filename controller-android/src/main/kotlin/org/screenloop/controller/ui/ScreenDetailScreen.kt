@@ -2,6 +2,7 @@ package org.screenloop.controller.ui
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -37,11 +41,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,10 +56,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.screenloop.controller.R
+import org.screenloop.controller.ui.components.ScreenLoopTextField
 import org.screenloop.shared.PlaylistItem
+import org.screenloop.shared.Response
 import org.screenloop.shared.ScreenLoopProtocol
 import java.util.Locale
 
@@ -87,12 +94,23 @@ fun ScreenDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.cd_back),
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar")
+                    IconButton(
+                        onClick = {
+                            onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD)
+                            onRefresh()
+                        },
+                    ) {
+                        Icon(
+                            Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.cd_reload),
+                        )
                     }
                 },
             )
@@ -101,7 +119,7 @@ fun ScreenDetailScreen(
             ExtendedFloatingActionButton(
                 onClick = onPickVideo,
                 icon = { Icon(Icons.Default.Upload, contentDescription = null) },
-                text = { Text("Subir video") },
+                text = { Text(stringResource(R.string.action_upload_video)) },
             )
         },
     ) { padding ->
@@ -173,14 +191,14 @@ fun ScreenDetailScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             modifier = Modifier.imePadding(),
-            title = { Text("Eliminar video") },
+            title = { Text(stringResource(R.string.dialog_delete_title)) },
             text = {
                 Column(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
                         .imePadding(),
                 ) {
-                    Text("¿Borrar '${target.title}' de la Fire TV?")
+                    Text(stringResource(R.string.dialog_delete_message, target.title))
                 }
             },
             confirmButton = {
@@ -190,11 +208,13 @@ fun ScreenDetailScreen(
                         pendingDelete = null
                     },
                 ) {
-                    Text("Eliminar")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") }
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
             },
         )
     }
@@ -205,24 +225,27 @@ private fun LazyListScope.addControlItems(
     uploadState: UploadProgressUi?,
     onPlayerAction: (String) -> Unit,
 ) {
-    if (state.isLoading) {
-        item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
-    }
+    when (val status = state.status) {
+        is Response.Loading -> item {
+            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
 
-    if (state.error != null) {
-        item {
+        is Response.Error -> item {
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
                 ),
             ) {
                 Text(
-                    text = state.error,
+                    text = status.message,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.padding(14.dp),
                 )
             }
         }
+
+        // Idle y Success no dibujan nada: la lista se pinta con los datos.
+        else -> Unit
     }
 
     if (uploadState != null) {
@@ -236,14 +259,18 @@ private fun LazyListScope.addControlItems(
                 ) {
                     Text(
                         text = if (uploadState.isRunning) {
-                            "Subiendo: ${uploadState.title} (${uploadState.percent}%)"
+                            stringResource(
+                                R.string.upload_progress,
+                                uploadState.title,
+                                uploadState.percent,
+                            )
                         } else {
                             uploadState.error ?: uploadState.title
                         },
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (uploadState.isRunning) {
-                        LinearProgressIndicator(
+                        LinearWavyProgressIndicator(
                             progress = { uploadState.percent / 100f },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -266,7 +293,7 @@ private fun LazyListScope.addPlaylistItems(
 ) {
     item {
         Text(
-            text = "Playlist (${state.playlistItems.size})",
+            text = stringResource(R.string.playlist_title, state.playlistItems.size),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
@@ -275,7 +302,7 @@ private fun LazyListScope.addPlaylistItems(
     if (state.playlistItems.isEmpty()) {
         item {
             Text(
-                text = "La playlist está vacía. Pulsa 'Subir video' para enviar un MP4 a la Fire TV.",
+                text = stringResource(R.string.playlist_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -308,13 +335,19 @@ private fun LazyListScope.addPlaylistItems(
                         enabled = index > 0,
                         onClick = { onMoveItem(index, -1) },
                     ) {
-                        Icon(Icons.Default.ArrowUpward, contentDescription = "Subir")
+                        Icon(
+                            Icons.Default.ArrowUpward,
+                            contentDescription = stringResource(R.string.cd_move_up),
+                        )
                     }
                     IconButton(
                         enabled = index < state.playlistItems.lastIndex,
                         onClick = { onMoveItem(index, 1) },
                     ) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = "Bajar")
+                        Icon(
+                            Icons.Default.ArrowDownward,
+                            contentDescription = stringResource(R.string.cd_move_down),
+                        )
                     }
                     Switch(
                         checked = item.enabled,
@@ -322,7 +355,10 @@ private fun LazyListScope.addPlaylistItems(
                     )
                     Spacer(Modifier.width(4.dp))
                     IconButton(onClick = { onRequestDelete(item) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Borrar video")
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.cd_delete_video),
+                        )
                     }
                 }
             }
@@ -330,67 +366,119 @@ private fun LazyListScope.addPlaylistItems(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DeviceControlCard(
     state: ScreenDetailUiState,
     onPlayerAction: (String) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+    ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val info = state.info
             val status = state.playerStatus
-            Text(
-                text = "${state.screen.host}:${state.screen.port}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (info != null) {
-                Text(
-                    text = "Espacio libre: ${formatBytes(info.freeSpaceBytes)} / ${formatBytes(info.totalSpaceBytes)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            if (status != null) {
-                val nowPlaying = status.currentTitle ?: "Sin reproducción activa"
-                Text(
-                    text = "${if (status.isPlaying) "Reproduciendo" else "Pausado"}: $nowPlaying",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-
+            val isPlaying = status?.isPlaying == true
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
-                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PLAY) },
+                Column(
                     modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
+                    Text(
+                        text = state.screen.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = when {
+                            status == null -> stringResource(R.string.status_no_connection)
+                            else -> {
+                                val title = status.currentTitle
+                                    ?: stringResource(R.string.status_nothing_playing)
+                                stringResource(
+                                    if (isPlaying) R.string.status_playing_title
+                                    else R.string.status_paused_title,
+                                    title,
+                                )
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                OutlinedButton(
-                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PAUSE) },
-                    modifier = Modifier.weight(1f),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Default.Pause, contentDescription = "Pausar")
-                }
-                OutlinedButton(
-                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_NEXT) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.SkipNext, contentDescription = "Siguiente")
-                }
-                OutlinedButton(
-                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Recargar")
+                    Surface(
+                        onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_NEXT) },
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.SkipNext,
+                                contentDescription = stringResource(R.string.cd_next),
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = {
+                            onPlayerAction(
+                                if (isPlaying) ScreenLoopProtocol.ACTION_PAUSE
+                                else ScreenLoopProtocol.ACTION_PLAY,
+                            )
+                        },
+                        modifier = Modifier.size(60.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = stringResource(
+                                    if (isPlaying) R.string.cd_pause else R.string.cd_play,
+                                ),
+                                modifier = Modifier.size(32.dp),
+                            )
+                        }
+                    }
                 }
             }
+            val metaParts = mutableListOf(
+                stringResource(R.string.meta_ip, state.screen.host, state.screen.port),
+            )
+            state.info?.let {
+                metaParts += stringResource(
+                    R.string.meta_free_space,
+                    formatBytes(it.freeSpaceBytes),
+                    formatBytes(it.totalSpaceBytes),
+                )
+            }
+            val meta = metaParts.joinToString(" · ")
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -406,7 +494,7 @@ fun VideoTitlePromptDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.imePadding(),
-        title = { Text("Enviar video a la TV") },
+        title = { Text(stringResource(R.string.dialog_upload_title)) },
         text = {
             Column(
                 modifier = Modifier
@@ -414,32 +502,32 @@ fun VideoTitlePromptDialog(
                     .imePadding(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Puedes poner un título para identificar este video en la playlist (opcional).")
-                OutlinedTextField(
+                Text(stringResource(R.string.dialog_upload_message))
+                ScreenLoopTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Título (ej. Promo verano)") },
-                    singleLine = true,
+                    label = stringResource(R.string.field_video_title),
                 )
             }
         },
         confirmButton = {
             Button(onClick = { onConfirm(uri, title) }) {
-                Text("Subir")
+                Text(stringResource(R.string.action_upload))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
 
+@Composable
 private fun formatBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 MB"
+    if (bytes <= 0L) return stringResource(R.string.bytes_zero)
     val mb = bytes / (1024.0 * 1024.0)
     return if (mb >= 1024.0) {
-        String.format(Locale.US, "%.1f GB", mb / 1024.0)
+        String.format(Locale.US, stringResource(R.string.bytes_gb), mb / 1024.0)
     } else {
-        String.format(Locale.US, "%.0f MB", mb)
+        String.format(Locale.US, stringResource(R.string.bytes_mb), mb)
     }
 }
