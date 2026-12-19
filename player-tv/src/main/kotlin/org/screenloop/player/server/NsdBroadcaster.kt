@@ -92,7 +92,8 @@ class NsdBroadcaster(
             this.port = port
         }
 
-        val listener = object : NsdManager.RegistrationListener {
+        lateinit var listener: NsdManager.RegistrationListener
+        listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
                 mainHandler.post {
                     if (registrationListener !== listener) return@post
@@ -168,7 +169,7 @@ class NsdBroadcaster(
         runCatching {
             manager.unregisterService(listener)
         }.onFailure {
-            logger.warn("NSD", "Failed to call unregisterService", it)
+            logger.warn("NSD", "Failed to call unregisterService: ${it.message}")
             finishUnregistration(scheduleRetry = true)
         }
     }

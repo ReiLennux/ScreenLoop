@@ -97,7 +97,8 @@ class NsdDiscoveryManager(private val context: Context) {
         }
         acquireMulticastLock()
 
-        val listener = object : NsdManager.DiscoveryListener {
+        lateinit var listener: NsdManager.DiscoveryListener
+        listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(regType: String) {
                 mainHandler.post {
                     if (discoveryListener !== listener) return@post
