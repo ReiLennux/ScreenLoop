@@ -12,6 +12,8 @@
     <string name="standby_no_videos_with_link">No hay videos activos. Vincula tu teléfono con ScreenLoop:</string>
     <string name="standby_pin">PIN: %1$s</string>
     <string name="standby_pin_expires">Caduca en %1$02d:%2$02d</string>
+    <string name="standby_linked_to">Vinculada a %1$s</string>
+    <string name="standby_linked_manage_hint">Abre Ajustes con el control remoto para gestionar los teléfonos vinculados.</string>
     <string name="standby_open_settings_hint">Presiona OK o Menú en el control remoto para abrir ajustes y diagnóstico.</string>
     <string name="cd_side_image_left">Imagen lateral izquierda</string>
     <string name="cd_side_image_right">Imagen lateral derecha</string>
@@ -29,6 +31,8 @@
     <string name="cd_qr_connection">QR de conexión</string>
     <string name="settings_no_wifi">Sin WiFi/LAN</string>
     <string name="settings_local_address">Dirección local</string>
+    <string name="settings_tab_connection">Conexión</string>
+    <string name="settings_tab_display">Pantalla</string>
     <string name="settings_pairing_pin">PIN de emparejamiento</string>
     <string name="settings_pin_expires">Caduca en %1$02d:%2$02d</string>
     <string name="settings_attempts_left">Intentos restantes: %1$d</string>
@@ -39,6 +43,7 @@
     <string name="action_enable_pairing">Activar emparejamiento</string>
     <string name="settings_video_mode">Modo de video</string>
     <string name="settings_screen_name">Nombre de esta pantalla</string>
+    <string name="settings_screen_name_hint">Se muestra en la pantalla de espera y en la app de control.</string>
     <string name="action_save">Guardar</string>
     <string name="settings_side_images_title">Imágenes laterales del modo ambiente</string>
     <string name="action_change_left">Cambiar izq.</string>

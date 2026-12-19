@@ -42,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +49,8 @@ import org.screenloop.controller.R
 import org.screenloop.controller.data.DiscoveredTv
 import org.screenloop.controller.data.SavedScreen
 import org.screenloop.controller.ui.components.ScreenLoopTextField
+import org.screenloop.controller.ui.theme.monoBodyLarge
+import org.screenloop.controller.ui.theme.monoBodySmall
 import org.screenloop.shared.Response
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -137,7 +138,6 @@ fun ScreensScreen(
                 Text(
                     text = stringResource(R.string.screens_my_title, savedScreens.size),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
                 )
             }
 
@@ -173,7 +173,7 @@ fun ScreensScreen(
                                 )
                                 Text(
                                     "${screen.host}:${screen.port}",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.monoBodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -200,7 +200,6 @@ fun ScreensScreen(
                     Text(
                         text = stringResource(R.string.screens_network_title),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
                     )
                     if (isScanning) {
                         Text(
@@ -260,7 +259,7 @@ fun ScreensScreen(
                                 )
                                 Text(
                                     "${tv.host}:${tv.port}",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.monoBodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -342,6 +341,7 @@ fun ManualIpDialog(
                     onValueChange = onValueChange,
                     label = stringResource(R.string.field_ip_or_url),
                     errorMessage = errorMessage,
+                    textStyle = MaterialTheme.typography.monoBodyLarge,
                 )
             }
         },
@@ -383,6 +383,7 @@ private fun PairingPinDialog(
                     onValueChange = onValueChange,
                     label = stringResource(R.string.field_pin),
                     keyboardType = KeyboardType.Number,
+                    textStyle = MaterialTheme.typography.monoBodyLarge,
                 )
                 if (error != null) {
                     Text(

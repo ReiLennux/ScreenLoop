@@ -1,13 +1,14 @@
 package org.screenloop.player.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -16,51 +17,74 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.screenloop.player.R
 import org.screenloop.player.data.PairedClient
 import org.screenloop.player.data.PinState
 import org.screenloop.player.data.SideImageFit
 import org.screenloop.player.data.SideImageSlot
 import org.screenloop.player.data.VideoDisplayMode
+import org.screenloop.player.ui.theme.monoHeadlineMedium
+import org.screenloop.player.ui.theme.monoLabelSmall
+import org.screenloop.player.ui.theme.monoTitleMedium
+import org.screenloop.player.ui.theme.scaled
 import org.screenloop.shared.PlayerStatusResponse
 import org.screenloop.shared.ScreenLoopProtocol
 
+private val LocalTvUiScale = staticCompositionLocalOf { 1f }
+
 /**
  * D-pad navigable Settings & Diagnostics overlay for Fire TV remote control.
+ * Uses Material 3 Expressive colors/shapes/components and adapts to HD, Full HD
+ * and 4K panels with safe overscan padding and independent scrollable panels.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsOverlay(
     deviceName: String,
@@ -91,6 +115,7 @@ fun SettingsOverlay(
 ) {
     var editedName by remember(deviceName) { mutableStateOf(deviceName) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var compactShowConnection by remember { mutableStateOf(true) }
     var pinSecondsLeft by remember(pinState.expiresAtEpochMs) { mutableStateOf(0L) }
     val closeFocusRequester = remember { FocusRequester() }
 
@@ -110,12 +135,12 @@ fun SettingsOverlay(
         ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
     } ?: stringResource(R.string.settings_no_network, ScreenLoopProtocol.DEFAULT_PORT)
 
-    val qrBitmap = remember(ipAddress, pairingMode) {
+    val qrImage = remember(ipAddress, pairingMode) {
         if (pairingMode) {
             ipAddress?.let {
                 QrCodeGenerator.generateBitmap(
                     ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT),
-                )
+                )?.asImageBitmap()
             }
         } else {
             null
@@ -125,470 +150,909 @@ fun SettingsOverlay(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE60B1120)),
+            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.96f)),
     ) {
-        // Scale for HD, Full HD and 4K panels and keep content inside the
-        // overscan-safe area of the TV.
-        val base = minOf(maxWidth.value, maxHeight.value)
-        val scale = (base / 768f).coerceIn(0.8f, 1.35f)
-        val safePadding = (base * 0.035f).coerceIn(16f, 40f).dp
-        val qrSize = (base * 0.18f).coerceIn(110f, 180f).dp
+        val width = maxWidth.value
+        val height = maxHeight.value
+        val scale = minOf(width / 1280f, height / 720f).coerceIn(0.6f, 1.35f)
+        val safePadding = (minOf(width, height) * 0.035f).coerceIn(12f, 40f).dp
+        val compact = maxWidth < 1050.dp || maxHeight < 560.dp
+        val qrSize = (minOf(width * 0.13f, height * 0.28f)).coerceIn(84f, 210f).dp
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(safePadding),
-        ) {
-            // Top bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        color = Color.White,
-                        fontSize = (24 * scale).sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val statusText = stringResource(
-                        if (playerStatus.isPlaying) R.string.status_playing
-                        else R.string.status_standby,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.settings_status,
-                            statusText,
-                            playlistCount,
-                            formatBytes(freeSpaceBytes),
-                            formatBytes(totalSpaceBytes),
-                        ),
-                        color = Color(0xFF94A3B8),
-                        fontSize = (13 * scale).sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TvActionButton(
-                        label = if (showDiagnostics) {
-                            stringResource(R.string.settings_show_devices)
-                        } else {
-                            stringResource(R.string.settings_show_diagnostics, logs.size)
-                        },
-                        onClick = { showDiagnostics = !showDiagnostics },
-                    )
-                    TvActionButton(
-                        label = stringResource(R.string.action_close_back),
-                        isPrimary = true,
-                        modifier = Modifier.focusRequester(closeFocusRequester),
-                        onClick = onClose,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Row(
+        CompositionLocalProvider(LocalTvUiScale provides scale) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    .fillMaxSize()
+                    .padding(safePadding),
             ) {
-                // Left Panel: Connection, QR, PIN, Device Name
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    color = Color(0xFF1E293B),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        if (pairingMode) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (qrBitmap != null) {
-                                    Image(
-                                        bitmap = qrBitmap.asImageBitmap(),
-                                        contentDescription = stringResource(R.string.cd_qr_connection),
-                                        modifier = Modifier
-                                            .size(qrSize)
-                                            .background(Color.White, RoundedCornerShape(8.dp))
-                                            .padding((6 * scale).dp),
-                                    )
+                val statusText = stringResource(
+                    if (playerStatus.isPlaying) R.string.status_playing
+                    else R.string.status_standby,
+                )
+                if (compact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HeaderInfo(
+                            modifier = Modifier.fillMaxWidth(),
+                            statusText = statusText,
+                            playlistCount = playlistCount,
+                            freeSpaceBytes = freeSpaceBytes,
+                            totalSpaceBytes = totalSpaceBytes,
+                            scale = scale,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TvActionButton(
+                                label = if (showDiagnostics) {
+                                    stringResource(R.string.settings_show_devices)
                                 } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(qrSize)
-                                            .background(Color(0xFF334155), RoundedCornerShape(8.dp)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            stringResource(R.string.settings_no_wifi),
-                                            color = Color(0xFFCBD5E1),
-                                            fontSize = 13.sp,
-                                        )
-                                    }
-                                }
-
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        stringResource(R.string.settings_local_address),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
-                                    )
-                                    Text(
-                                        text = endpointUrl,
-                                        color = Color(0xFF38BDF8),
-                                        fontSize = (18 * scale).sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        stringResource(R.string.settings_pairing_pin),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
-                                    )
-                                    Text(
-                                        text = pinState.pin.chunked(3).joinToString(" "),
-                                        color = Color(0xFFFACC15),
-                                        fontSize = (32 * scale).sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontFamily = FontFamily.Monospace,
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            R.string.settings_pin_expires,
-                                            pinSecondsLeft / 60,
-                                            pinSecondsLeft % 60,
-                                        ),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            R.string.settings_attempts_left,
-                                            pinState.remainingAttempts,
-                                        ),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        TvActionButton(
-                                            label = stringResource(R.string.action_generate_pin),
-                                            onClick = onRegeneratePin,
-                                        )
-                                        TvActionButton(
-                                            label = stringResource(R.string.action_hide_qr_pin),
-                                            onClick = { onTogglePairingMode(false) },
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_pairing_disabled),
-                                    color = Color.White,
-                                    fontSize = (18 * scale).sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_pairing_disabled_hint),
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 14.sp,
-                                )
-                                TvActionButton(
-                                    label = stringResource(R.string.action_enable_pairing),
-                                    isPrimary = true,
-                                    onClick = { onTogglePairingMode(true) },
-                                )
-                            }
-                        }
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                stringResource(R.string.settings_video_mode),
-                                color = Color(0xFF94A3B8),
-                                fontSize = 12.sp,
+                                    stringResource(R.string.settings_show_diagnostics, logs.size)
+                                },
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    showDiagnostics = !showDiagnostics
+                                    if (showDiagnostics) compactShowConnection = false
+                                },
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                VideoDisplayMode.entries.forEach { mode ->
-                                    val modeLabel = videoDisplayModeLabel(mode)
-                                    TvActionButton(
-                                        label = if (displayMode == mode) {
-                                            stringResource(R.string.settings_selected_item, modeLabel)
-                                        } else {
-                                            modeLabel
-                                        },
-                                        isPrimary = displayMode == mode,
-                                        onClick = { onSelectDisplayMode(mode) },
-                                    )
-                                }
-                            }
-                            Text(
-                                stringResource(R.string.settings_screen_name),
-                                color = Color(0xFF94A3B8),
-                                fontSize = 12.sp,
+                            TvActionButton(
+                                label = stringResource(R.string.action_close_back),
+                                isPrimary = true,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(closeFocusRequester),
+                                onClick = onClose,
                             )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                OutlinedTextField(
-                                    value = editedName,
-                                    onValueChange = { editedName = it },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedTextColor = Color.White,
-                                        unfocusedTextColor = Color.White,
-                                        focusedBorderColor = Color(0xFF38BDF8),
-                                        unfocusedBorderColor = Color(0xFF475569),
-                                    ),
-                                )
-                                TvActionButton(
-                                    label = stringResource(R.string.action_save),
-                                    onClick = { onSaveDeviceName(editedName) },
-                                )
-                            }
                         }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HeaderInfo(
+                            modifier = Modifier.weight(1f),
+                            statusText = statusText,
+                            playlistCount = playlistCount,
+                            freeSpaceBytes = freeSpaceBytes,
+                            totalSpaceBytes = totalSpaceBytes,
+                            scale = scale,
+                        )
+                        TvActionButton(
+                            label = if (showDiagnostics) {
+                                stringResource(R.string.settings_show_devices)
+                            } else {
+                                stringResource(R.string.settings_show_diagnostics, logs.size)
+                            },
+                            onClick = { showDiagnostics = !showDiagnostics },
+                        )
+                        TvActionButton(
+                            label = stringResource(R.string.action_close_back),
+                            isPrimary = true,
+                            modifier = Modifier.focusRequester(closeFocusRequester),
+                            onClick = onClose,
+                        )
                     }
                 }
 
-                // Right Panel: Paired Controllers OR Diagnostic Logs
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    color = Color(0xFF1E293B),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    if (!showDiagnostics) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(20.dp),
+                Spacer(modifier = Modifier.height((12 * scale).dp))
+
+                val panelsModifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                if (compact) {
+                    val connectionLabel = stringResource(R.string.settings_tab_connection)
+                    val displayLabel = stringResource(R.string.settings_tab_display)
+                    Column(
+                        modifier = panelsModifier,
+                        verticalArrangement = Arrangement.spacedBy((8 * scale).dp),
+                    ) {
+                        ButtonGroup(
+                            modifier = Modifier.fillMaxWidth(),
+                            overflowIndicator = { menuState ->
+                                ButtonGroupDefaults.OverflowIndicator(menuState)
+                            },
                         ) {
-                            if (displayMode == VideoDisplayMode.AMBIENT) {
-                                Text(
-                                    text = stringResource(R.string.settings_side_images_title),
-                                    color = Color.White,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                            toggleableItem(
+                                checked = compactShowConnection,
+                                label = connectionLabel,
+                                onCheckedChange = { compactShowConnection = true },
+                                weight = 1f,
+                            )
+                            toggleableItem(
+                                checked = !compactShowConnection,
+                                label = displayLabel,
+                                onCheckedChange = { compactShowConnection = false },
+                                weight = 1f,
+                            )
+                        }
+                        if (compactShowConnection) {
+                            ConnectionPanel(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                deviceName = deviceName,
+                                editedName = editedName,
+                                onEditedNameChange = { editedName = it },
+                                endpointUrl = endpointUrl,
+                                qrImage = qrImage,
+                                qrSize = qrSize,
+                                pinState = pinState,
+                                pinSecondsLeft = pinSecondsLeft,
+                                pairingMode = pairingMode,
+                                displayMode = displayMode,
+                                scale = scale,
+                                onSelectDisplayMode = onSelectDisplayMode,
+                                onTogglePairingMode = onTogglePairingMode,
+                                onRegeneratePin = onRegeneratePin,
+                                onSaveDeviceName = { onSaveDeviceName(editedName.trim()) },
+                            )
+                        } else {
+                            RightPanel(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                showDiagnostics = showDiagnostics,
+                                displayMode = displayMode,
+                                sideImages = sideImages,
+                                sideImageScale = sideImageScale,
+                                sideImageFit = sideImageFit,
+                                pairedClients = pairedClients,
+                                logs = logs,
+                                lastError = playerStatus.lastError,
+                                scale = scale,
+                                onPickSideImage = onPickSideImage,
+                                onClearSideImage = onClearSideImage,
+                                onChangeSideImageScale = onChangeSideImageScale,
+                                onSelectSideImageFit = onSelectSideImageFit,
+                                onRevokeClient = onRevokeClient,
+                                onClearLogs = onClearLogs,
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = panelsModifier,
+                        horizontalArrangement = Arrangement.spacedBy((16 * scale).dp),
+                    ) {
+                        ConnectionPanel(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            deviceName = deviceName,
+                            editedName = editedName,
+                            onEditedNameChange = { editedName = it },
+                            endpointUrl = endpointUrl,
+                            qrImage = qrImage,
+                            qrSize = qrSize,
+                            pinState = pinState,
+                            pinSecondsLeft = pinSecondsLeft,
+                            pairingMode = pairingMode,
+                            displayMode = displayMode,
+                            scale = scale,
+                            onSelectDisplayMode = onSelectDisplayMode,
+                            onTogglePairingMode = onTogglePairingMode,
+                            onRegeneratePin = onRegeneratePin,
+                            onSaveDeviceName = { onSaveDeviceName(editedName.trim()) },
+                        )
+                        RightPanel(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            showDiagnostics = showDiagnostics,
+                            displayMode = displayMode,
+                            sideImages = sideImages,
+                            sideImageScale = sideImageScale,
+                            sideImageFit = sideImageFit,
+                            pairedClients = pairedClients,
+                            logs = logs,
+                            lastError = playerStatus.lastError,
+                            scale = scale,
+                            onPickSideImage = onPickSideImage,
+                            onClearSideImage = onClearSideImage,
+                            onChangeSideImageScale = onChangeSideImageScale,
+                            onSelectSideImageFit = onSelectSideImageFit,
+                            onRevokeClient = onRevokeClient,
+                            onClearLogs = onClearLogs,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderInfo(
+    modifier: Modifier,
+    statusText: String,
+    playlistCount: Int,
+    freeSpaceBytes: Long,
+    totalSpaceBytes: Long,
+    scale: Float,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(R.string.settings_title),
+            style = MaterialTheme.typography.headlineSmall.scaled(scale),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = stringResource(
+                R.string.settings_status,
+                statusText,
+                playlistCount,
+                formatBytes(freeSpaceBytes),
+                formatBytes(totalSpaceBytes),
+            ),
+            style = MaterialTheme.typography.bodySmall.scaled(scale),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ConnectionPanel(
+    modifier: Modifier,
+    deviceName: String,
+    editedName: String,
+    onEditedNameChange: (String) -> Unit,
+    endpointUrl: String,
+    qrImage: ImageBitmap?,
+    qrSize: androidx.compose.ui.unit.Dp,
+    pinState: PinState,
+    pinSecondsLeft: Long,
+    pairingMode: Boolean,
+    displayMode: VideoDisplayMode,
+    scale: Float,
+    onSelectDisplayMode: (VideoDisplayMode) -> Unit,
+    onTogglePairingMode: (Boolean) -> Unit,
+    onRegeneratePin: () -> Unit,
+    onSaveDeviceName: () -> Unit,
+) {
+    val nameFieldRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val trimmedName = editedName.trim()
+    val nameChanged = trimmedName.isNotEmpty() && trimmedName != deviceName
+    Surface(
+        modifier = modifier,
+        color = colors.surfaceContainerLow,
+        shape = MaterialTheme.shapes.extraLargeIncreased,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding((18 * scale).dp),
+            verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
+        ) {
+            if (pairingMode) {
+                Surface(
+                    color = colors.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding((14 * scale).dp),
+                        verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy((14 * scale).dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (qrImage != null) {
+                                Image(
+                                    bitmap = qrImage,
+                                    contentDescription = stringResource(R.string.cd_qr_connection),
+                                    modifier = Modifier
+                                        .size(qrSize)
+                                        .background(
+                                            colors.inverseSurface,
+                                            MaterialTheme.shapes.large,
+                                        )
+                                        .padding((6 * scale).dp),
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TvActionButton(
-                                        label = stringResource(
-                                            if (sideImages.containsKey(SideImageSlot.LEFT)) {
-                                                R.string.action_change_left
-                                            } else {
-                                                R.string.action_choose_left
-                                            },
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(qrSize)
+                                        .background(
+                                            colors.surfaceVariant,
+                                            MaterialTheme.shapes.large,
                                         ),
-                                        onClick = { onPickSideImage(SideImageSlot.LEFT) },
-                                    )
-                                    TvActionButton(
-                                        label = stringResource(
-                                            if (sideImages.containsKey(SideImageSlot.RIGHT)) {
-                                                R.string.action_change_right
-                                            } else {
-                                                R.string.action_choose_right
-                                            },
-                                        ),
-                                        onClick = { onPickSideImage(SideImageSlot.RIGHT) },
-                                    )
-                                }
-                                if (sideImages.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        if (sideImages.containsKey(SideImageSlot.LEFT)) {
-                                            TvActionButton(
-                                                label = stringResource(R.string.action_remove_left),
-                                                onClick = { onClearSideImage(SideImageSlot.LEFT) },
-                                            )
-                                        }
-                                        if (sideImages.containsKey(SideImageSlot.RIGHT)) {
-                                            TvActionButton(
-                                                label = stringResource(R.string.action_remove_right),
-                                                onClick = { onClearSideImage(SideImageSlot.RIGHT) },
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        stringResource(R.string.settings_size),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
+                                        text = stringResource(R.string.settings_no_wifi),
+                                        color = colors.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall.scaled(scale),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
-                                    TvActionButton(
-                                        label = "−",
-                                        onClick = { onChangeSideImageScale(sideImageScale - 0.1f) },
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy((4 * scale).dp),
+                            ) {
+                                FieldLabel(stringResource(R.string.settings_local_address))
+                                Text(
+                                    text = endpointUrl,
+                                    color = colors.primary,
+                                    style = MaterialTheme.typography.monoTitleMedium.scaled(scale),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(modifier = Modifier.height((2 * scale).dp))
+                                FieldLabel(stringResource(R.string.settings_pairing_pin))
+                                Surface(
+                                    color = colors.primaryContainer,
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Text(
+                                        text = pinState.pin.chunked(3).joinToString(" "),
+                                        color = colors.onPrimaryContainer,
+                                        style = MaterialTheme.typography.monoHeadlineMedium.scaled(scale),
+                                        modifier = Modifier.padding(
+                                            horizontal = (14 * scale).dp,
+                                            vertical = (4 * scale).dp,
+                                        ),
                                     )
+                                }
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_pin_expires,
+                                        pinSecondsLeft / 60,
+                                        pinSecondsLeft % 60,
+                                    ),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall.scaled(scale),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_attempts_left,
+                                        pinState.remainingAttempts,
+                                    ),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall.scaled(scale),
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TvActionButton(
+                                label = stringResource(R.string.action_generate_pin),
+                                modifier = Modifier.weight(1f),
+                                onClick = onRegeneratePin,
+                            )
+                            TvActionButton(
+                                label = stringResource(R.string.action_hide_qr_pin),
+                                modifier = Modifier.weight(1f),
+                                onClick = { onTogglePairingMode(false) },
+                            )
+                        }
+                    }
+                }
+            } else {
+                Surface(
+                    color = colors.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding((16 * scale).dp),
+                        verticalArrangement = Arrangement.spacedBy((8 * scale).dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                color = colors.primaryContainer,
+                                shape = MaterialTheme.shapes.large,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Link,
+                                    contentDescription = null,
+                                    tint = colors.onPrimaryContainer,
+                                    modifier = Modifier
+                                        .padding((8 * scale).dp)
+                                        .size((18 * scale).dp),
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.settings_pairing_disabled),
+                                color = colors.onSurface,
+                                style = MaterialTheme.typography.titleMedium.scaled(scale),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.settings_pairing_disabled_hint),
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.scaled(scale),
+                        )
+                        TvActionButton(
+                            label = stringResource(R.string.action_enable_pairing),
+                            icon = Icons.Default.Link,
+                            isPrimary = true,
+                            onClick = { onTogglePairingMode(true) },
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                color = colors.surfaceContainerHigh,
+                shape = MaterialTheme.shapes.extraLarge,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding((16 * scale).dp),
+                    verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
+                ) {
+                    FieldLabel(stringResource(R.string.settings_video_mode))
+                    TvOptionButtonGroup(
+                        options = VideoDisplayMode.entries,
+                        selected = displayMode,
+                        label = { videoDisplayModeLabel(it) },
+                        onSelect = onSelectDisplayMode,
+                    )
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            color = colors.primaryContainer,
+                            shape = MaterialTheme.shapes.large,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = colors.onPrimaryContainer,
+                                modifier = Modifier
+                                    .padding((8 * scale).dp)
+                                    .size((18 * scale).dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_screen_name),
+                                color = colors.onSurface,
+                                style = MaterialTheme.typography.titleMedium.scaled(scale),
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_screen_name_hint),
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall.scaled(scale),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = editedName,
+                            onValueChange = onEditedNameChange,
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.settings_screen_name)) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Tv, contentDescription = null)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .bringIntoViewRequester(nameFieldRequester)
+                                .onFocusChanged { state ->
+                                    if (state.isFocused) {
+                                        scope.launch {
+                                            runCatching { nameFieldRequester.bringIntoView() }
+                                        }
+                                    }
+                                },
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = colors.surfaceContainerLowest,
+                                unfocusedContainerColor = colors.surfaceContainerLowest,
+                                focusedBorderColor = colors.primary,
+                                unfocusedBorderColor = colors.outlineVariant,
+                            ),
+                            textStyle = MaterialTheme.typography.bodyLarge
+                                .scaled(scale)
+                                .copy(color = colors.onSurface),
+                        )
+                        TvActionButton(
+                            label = stringResource(R.string.action_save),
+                            icon = Icons.Default.Check,
+                            isPrimary = nameChanged,
+                            enabled = nameChanged,
+                            onClick = onSaveDeviceName,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RightPanel(
+    modifier: Modifier,
+    showDiagnostics: Boolean,
+    displayMode: VideoDisplayMode,
+    sideImages: Map<SideImageSlot, String>,
+    sideImageScale: Float,
+    sideImageFit: SideImageFit,
+    pairedClients: List<PairedClient>,
+    logs: List<String>,
+    lastError: String?,
+    scale: Float,
+    onPickSideImage: (SideImageSlot) -> Unit,
+    onClearSideImage: (SideImageSlot) -> Unit,
+    onChangeSideImageScale: (Float) -> Unit,
+    onSelectSideImageFit: (SideImageFit) -> Unit,
+    onRevokeClient: (String) -> Unit,
+    onClearLogs: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier,
+        color = colors.surfaceContainerLow,
+        shape = MaterialTheme.shapes.extraLargeIncreased,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f)),
+    ) {
+        if (showDiagnostics) {
+            DiagnosticsPanel(
+                logs = logs,
+                lastError = lastError,
+                scale = scale,
+                onClearLogs = onClearLogs,
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding((18 * scale).dp),
+                verticalArrangement = Arrangement.spacedBy((10 * scale).dp),
+            ) {
+                if (displayMode == VideoDisplayMode.AMBIENT) {
+                    Surface(
+                        color = colors.surfaceContainerHigh,
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding((16 * scale).dp),
+                            verticalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    color = colors.primaryContainer,
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tv,
+                                        contentDescription = null,
+                                        tint = colors.onPrimaryContainer,
+                                        modifier = Modifier
+                                            .padding((8 * scale).dp)
+                                            .size((18 * scale).dp),
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.settings_side_images_title),
+                                    color = colors.onSurface,
+                                    style = MaterialTheme.typography.titleMedium.scaled(scale),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                TvActionButton(
+                                    label = stringResource(
+                                        if (sideImages.containsKey(SideImageSlot.LEFT)) {
+                                            R.string.action_change_left
+                                        } else {
+                                            R.string.action_choose_left
+                                        },
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onPickSideImage(SideImageSlot.LEFT) },
+                                )
+                                TvActionButton(
+                                    label = stringResource(
+                                        if (sideImages.containsKey(SideImageSlot.RIGHT)) {
+                                            R.string.action_change_right
+                                        } else {
+                                            R.string.action_choose_right
+                                        },
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onPickSideImage(SideImageSlot.RIGHT) },
+                                )
+                            }
+                            if (sideImages.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (sideImages.containsKey(SideImageSlot.LEFT)) {
+                                        TvActionButton(
+                                            label = stringResource(R.string.action_remove_left),
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { onClearSideImage(SideImageSlot.LEFT) },
+                                        )
+                                    }
+                                    if (sideImages.containsKey(SideImageSlot.RIGHT)) {
+                                        TvActionButton(
+                                            label = stringResource(R.string.action_remove_right),
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { onClearSideImage(SideImageSlot.RIGHT) },
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    FieldLabel(stringResource(R.string.settings_size))
                                     Text(
                                         text = stringResource(
                                             R.string.settings_percent,
                                             (sideImageScale * 100).toInt(),
                                         ),
-                                        color = Color.White,
-                                        fontSize = 13.sp,
-                                    )
-                                    TvActionButton(
-                                        label = "+",
-                                        onClick = { onChangeSideImageScale(sideImageScale + 0.1f) },
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        stringResource(R.string.settings_view),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 12.sp,
-                                    )
-                                    SideImageFit.entries.forEach { fit ->
-                                        val fitLabel = sideImageFitLabel(fit)
-                                        TvActionButton(
-                                            label = if (sideImageFit == fit) {
-                                                stringResource(R.string.settings_selected_item, fitLabel)
-                                            } else {
-                                                fitLabel
-                                            },
-                                            isPrimary = sideImageFit == fit,
-                                            onClick = { onSelectSideImageFit(fit) },
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-                            Text(
-                                text = stringResource(
-                                    R.string.settings_paired_clients,
-                                    pairedClients.size,
-                                ),
-                                color = Color.White,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            if (pairedClients.isEmpty()) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.settings_no_clients),
-                                        color = Color(0xFF94A3B8),
-                                        fontSize = 14.sp,
+                                        color = colors.onSurface,
+                                        style = MaterialTheme.typography.titleLarge.scaled(scale),
                                     )
                                 }
-                            } else {
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(pairedClients, key = { it.id }) { client ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(Color(0xFF0F172A), RoundedCornerShape(8.dp))
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Column {
-                                                Text(client.deviceName, color = Color.White, fontWeight = FontWeight.Medium)
-                                                Text(
-                                                    stringResource(R.string.settings_client_id, client.id),
-                                                    color = Color(0xFF64748B),
-                                                    fontSize = 12.sp,
-                                                )
-                                            }
-                                            TvActionButton(
-                                                label = stringResource(R.string.action_revoke),
-                                                onClick = { onRevokeClient(client.id) },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(20.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_diagnostics_title),
-                                    color = Color.White,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                TvActionButton(
+                                    label = "−",
+                                    onClick = { onChangeSideImageScale(sideImageScale - 0.1f) },
                                 )
                                 TvActionButton(
-                                    label = stringResource(R.string.action_clear),
-                                    onClick = onClearLogs,
+                                    label = "+",
+                                    onClick = { onChangeSideImageScale(sideImageScale + 0.1f) },
                                 )
                             }
-                            val lastError = playerStatus.lastError
-                            if (lastError != null) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = stringResource(
-                                        R.string.settings_last_error,
-                                        lastError,
-                                    ),
-                                    color = Color(0xFFFCA5A5),
-                                    fontSize = 12.sp,
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color(0xFF0F172A), RoundedCornerShape(8.dp))
-                                    .padding(10.dp),
-                                reverseLayout = true,
-                            ) {
-                                items(logs.asReversed()) { line ->
-                                    Text(
-                                        text = line,
-                                        color = if (line.contains("[ERROR") || line.contains("[CRASH")) {
-                                            Color(0xFFFCA5A5)
-                                        } else {
-                                            Color(0xFFCBD5E1)
-                                        },
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                    )
-                                }
-                            }
+                            FieldLabel(stringResource(R.string.settings_view))
+                            TvOptionButtonGroup(
+                                options = SideImageFit.entries,
+                                selected = sideImageFit,
+                                label = { sideImageFitLabel(it) },
+                                onSelect = onSelectSideImageFit,
+                            )
                         }
                     }
                 }
+
+                Text(
+                    text = stringResource(
+                        R.string.settings_paired_clients,
+                        pairedClients.size,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleMedium.scaled(scale),
+                )
+                if (pairedClients.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = (20 * scale).dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_no_clients),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.scaled(scale),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                } else {
+                    pairedClients.forEach { client ->
+                        PairedClientRow(
+                            client = client,
+                            scale = scale,
+                            onRevoke = { onRevokeClient(client.id) },
+                        )
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun PairedClientRow(
+    client: PairedClient,
+    scale: Float,
+    onRevoke: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = (14 * scale).dp, vertical = (10 * scale).dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Link,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .padding((8 * scale).dp)
+                        .size((18 * scale).dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = client.deviceName,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall.scaled(scale),
+                )
+                Text(
+                    text = stringResource(R.string.settings_client_id, client.id),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.scaled(scale),
+                )
+            }
+            TvActionButton(
+                label = stringResource(R.string.action_revoke),
+                onClick = onRevoke,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsPanel(
+    logs: List<String>,
+    lastError: String?,
+    scale: Float,
+    onClearLogs: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding((18 * scale).dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.settings_diagnostics_title),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium.scaled(scale),
+                modifier = Modifier.weight(1f),
+            )
+            TvActionButton(
+                label = stringResource(R.string.action_clear),
+                onClick = onClearLogs,
+            )
+        }
+        if (lastError != null) {
+            Spacer(modifier = Modifier.height((6 * scale).dp))
+            Text(
+                text = stringResource(R.string.settings_last_error, lastError),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall.scaled(scale),
+            )
+        }
+        Spacer(modifier = Modifier.height((8 * scale).dp))
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            color = MaterialTheme.colorScheme.background,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items(logs.asReversed()) { line ->
+                    val isError = line.contains("[ERROR") || line.contains("[CRASH")
+                    Text(
+                        text = line,
+                        color = if (isError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        style = MaterialTheme.typography.monoLabelSmall.scaled(scale),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FieldLabel(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelMedium.scaled(LocalTvUiScale.current),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> TvOptionButtonGroup(
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val labels = mutableListOf<String>()
+    for (option in options) {
+        labels += label(option)
+    }
+    ButtonGroup(
+        modifier = modifier.fillMaxWidth(),
+        overflowIndicator = { menuState ->
+            ButtonGroupDefaults.OverflowIndicator(menuState)
+        },
+    ) {
+        for (index in options.indices) {
+            val option = options[index]
+            val optionLabel = labels[index]
+            customItem(
+                buttonGroupContent = {
+                    TvActionButton(
+                        label = optionLabel,
+                        isPrimary = option == selected,
+                        onClick = { onSelect(option) },
+                    )
+                },
+                menuContent = { menuState ->
+                    DropdownMenuItem(
+                        text = { Text(optionLabel) },
+                        onClick = {
+                            onSelect(option)
+                            menuState.dismiss()
+                        },
+                    )
+                },
+            )
         }
     }
 }
@@ -599,37 +1063,75 @@ private fun TvActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isPrimary: Boolean = false,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val borderColor = if (focused) Color(0xFFFACC15) else Color.Transparent
-
-    if (isPrimary) {
-        Button(
-            onClick = onClick,
-            modifier = modifier
-                .onFocusChanged { focused = it.isFocused }
-                .border(2.dp, borderColor, CircleShape),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (focused) Color(0xFF0284C7) else Color(0xFF0EA5E9),
-                contentColor = Color.White,
-            ),
-        ) {
-            Text(label, fontWeight = FontWeight.SemiBold)
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val coroutineScope = rememberCoroutineScope()
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.06f else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
+        label = "tvButtonFocusScale",
+    )
+    val baseModifier = modifier
+        .bringIntoViewRequester(bringIntoViewRequester)
+        .onFocusChanged { state ->
+            focused = state.isFocused
+            if (state.isFocused) {
+                coroutineScope.launch {
+                    runCatching { bringIntoViewRequester.bringIntoView() }
+                }
+            }
         }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            modifier = modifier
-                .onFocusChanged { focused = it.isFocused }
-                .border(2.dp, borderColor, CircleShape),
-            border = BorderStroke(1.dp, if (focused) Color(0xFFFACC15) else Color(0xFF475569)),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = if (focused) Color(0xFF334155) else Color.Transparent,
-                contentColor = Color.White,
-            ),
-        ) {
-            Text(label)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
         }
+    val uiScale = LocalTvUiScale.current
+    val labelStyle = MaterialTheme.typography.labelLarge.scaled(uiScale)
+    val colors = MaterialTheme.colorScheme
+    val containerColor = when {
+        !enabled -> colors.surfaceContainerHighest
+        focused -> colors.primary
+        isPrimary -> colors.primaryContainer
+        else -> colors.secondaryContainer
+    }
+    val contentColor = when {
+        !enabled -> colors.onSurface.copy(alpha = 0.38f)
+        focused -> colors.onPrimary
+        isPrimary -> colors.onPrimaryContainer
+        else -> colors.onSecondaryContainer
+    }
+    Button(
+        onClick = onClick,
+        modifier = baseModifier,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = colors.surfaceContainerHighest,
+            disabledContentColor = colors.onSurface.copy(alpha = 0.38f),
+        ),
+        contentPadding = PaddingValues(
+            horizontal = (18 * uiScale).dp,
+            vertical = (10 * uiScale).dp,
+        ),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size((18 * uiScale).dp),
+            )
+            Spacer(modifier = Modifier.size((8 * uiScale).dp))
+        }
+        Text(
+            text = label,
+            style = labelStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

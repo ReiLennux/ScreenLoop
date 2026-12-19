@@ -1,26 +1,74 @@
 package org.screenloop.player.ui.theme
 
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 
-/**
- * Paleta oscura del reproductor de TV.
- *
- * Pensada para una pantalla a 10 pies: primarios claros y alto contraste sobre
- * fondo casi negro. La TV siempre se usa en modo oscuro, así que no hay
- * variante clara.
- */
-val PlayerDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF80CFFF),
-    onPrimary = Color(0xFF00344C),
-    primaryContainer = Color(0xFF004B73),
-    onPrimaryContainer = Color(0xFFCCE9FF),
-    secondary = Color(0xFFB4C7DD),
-    onSecondary = Color(0xFF203141),
-    secondaryContainer = Color(0xFF3B4859),
-    onSecondaryContainer = Color(0xFFD7E3F7),
-    tertiary = Color(0xFFC8B6FF),
-    onTertiary = Color(0xFF372A54),
-    tertiaryContainer = Color(0xFF4E4171),
-    onTertiaryContainer = Color(0xFFE9DDFF),
-)
+val primaryLight = Color(0xFF535A92)
+val onPrimaryLight = Color(0xFFFFFFFF)
+val primaryContainerLight = Color(0xFFDFE0FF)
+val onPrimaryContainerLight = Color(0xFF3B4279)
+val secondaryLight = Color(0xFF006876)
+val onSecondaryLight = Color(0xFFFFFFFF)
+val secondaryContainerLight = Color(0xFF9EEFFF)
+val onSecondaryContainerLight = Color(0xFF004E59)
+val tertiaryLight = Color(0xFF6F528A)
+val onTertiaryLight = Color(0xFFFFFFFF)
+val tertiaryContainerLight = Color(0xFFF0DBFF)
+val onTertiaryContainerLight = Color(0xFF563A70)
+val errorLight = Color(0xFF904A49)
+val onErrorLight = Color(0xFFFFFFFF)
+val errorContainerLight = Color(0xFFFFDAD8)
+val onErrorContainerLight = Color(0xFF733333)
+val backgroundLight = Color(0xFFFBF8FF)
+val onBackgroundLight = Color(0xFF1B1B21)
+val surfaceLight = Color(0xFFFBF8FF)
+val onSurfaceLight = Color(0xFF1B1B21)
+val surfaceVariantLight = Color(0xFFE3E1EC)
+val onSurfaceVariantLight = Color(0xFF46464F)
+val outlineLight = Color(0xFF777680)
+val outlineVariantLight = Color(0xFFC7C5D0)
+val scrimLight = Color(0xFF000000)
+val inverseSurfaceLight = Color(0xFF303036)
+val inverseOnSurfaceLight = Color(0xFFF2EFF7)
+val inversePrimaryLight = Color(0xFFBCC2FF)
+val surfaceDimLight = Color(0xFFDBD9E0)
+val surfaceBrightLight = Color(0xFFFBF8FF)
+val surfaceContainerLowestLight = Color(0xFFFFFFFF)
+val surfaceContainerLowLight = Color(0xFFF5F2FA)
+val surfaceContainerLight = Color(0xFFEFEDF4)
+val surfaceContainerHighLight = Color(0xFFE9E7EF)
+val surfaceContainerHighestLight = Color(0xFFE4E1E9)
+val primaryDark = Color(0xFFBCC2FF)
+val onPrimaryDark = Color(0xFF242B61)
+val primaryContainerDark = Color(0xFF3B4279)
+val onPrimaryContainerDark = Color(0xFFDFE0FF)
+val secondaryDark = Color(0xFF82D3E2)
+val onSecondaryDark = Color(0xFF00363E)
+val secondaryContainerDark = Color(0xFF004E59)
+val onSecondaryContainerDark = Color(0xFF9EEFFF)
+val tertiaryDark = Color(0xFFDCB9F8)
+val onTertiaryDark = Color(0xFF3F2458)
+val tertiaryContainerDark = Color(0xFF563A70)
+val onTertiaryContainerDark = Color(0xFFF0DBFF)
+val errorDark = Color(0xFFFFB3B0)
+val onErrorDark = Color(0xFF571D1E)
+val errorContainerDark = Color(0xFF733333)
+val onErrorContainerDark = Color(0xFFFFDAD8)
+val backgroundDark = Color(0xFF131318)
+val onBackgroundDark = Color(0xFFE4E1E9)
+val surfaceDark = Color(0xFF131318)
+val onSurfaceDark = Color(0xFFE4E1E9)
+val surfaceVariantDark = Color(0xFF46464F)
+val onSurfaceVariantDark = Color(0xFFC7C5D0)
+val outlineDark = Color(0xFF90909A)
+val outlineVariantDark = Color(0xFF46464F)
+val scrimDark = Color(0xFF000000)
+val inverseSurfaceDark = Color(0xFFE4E1E9)
+val inverseOnSurfaceDark = Color(0xFF303036)
+val inversePrimaryDark = Color(0xFF535A92)
+val surfaceDimDark = Color(0xFF131318)
+val surfaceBrightDark = Color(0xFF39393F)
+val surfaceContainerLowestDark = Color(0xFF0D0E13)
+val surfaceContainerLowDark = Color(0xFF1B1B21)
+val surfaceContainerDark = Color(0xFF1F1F25)
+val surfaceContainerHighDark = Color(0xFF29292F)
+val surfaceContainerHighestDark = Color(0xFF34343A)

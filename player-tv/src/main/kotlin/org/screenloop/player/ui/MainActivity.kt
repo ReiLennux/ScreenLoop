@@ -21,15 +21,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Tv
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,12 +57,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -73,6 +82,7 @@ import org.screenloop.player.data.AmbientColorRepository
 import org.screenloop.player.data.AppLogger
 import org.screenloop.player.data.DeviceConfigStore
 import org.screenloop.player.data.MediaStorageManager
+import org.screenloop.player.data.PairedClient
 import org.screenloop.player.data.PlaylistRepository
 import org.screenloop.player.data.SideImageFit
 import org.screenloop.player.data.SideImageSlot
@@ -80,6 +90,9 @@ import org.screenloop.player.data.VideoDisplayMode
 import org.screenloop.player.playback.PlayerController
 import org.screenloop.player.service.SignageService
 import org.screenloop.player.ui.theme.PlayerTheme
+import org.screenloop.player.ui.theme.monoHeadlineMedium
+import org.screenloop.player.ui.theme.monoTitleMedium
+import org.screenloop.player.ui.theme.scaled
 import org.screenloop.shared.ScreenLoopProtocol
 
 /**
@@ -184,13 +197,16 @@ class MainActivity : ComponentActivity() {
                     val frameColors = remember(currentTrack, playerStatus.positionMs) {
                         currentTrack?.colorsAt(playerStatus.positionMs)
                     }
+                    val playerBackground = MaterialTheme.colorScheme.background
+                    val playerBackgroundArgb = playerBackground.toArgb()
+                    val transparentArgb = playerBackground.copy(alpha = 0f).toArgb()
                     val ambientLeft by animateColorAsState(
-                        targetValue = frameColors?.first?.let { Color(it) } ?: Color.Black,
+                        targetValue = frameColors?.first?.let { Color(it) } ?: playerBackground,
                         animationSpec = tween(900),
                         label = "ambientLeft",
                     )
                     val ambientRight by animateColorAsState(
-                        targetValue = frameColors?.second?.let { Color(it) } ?: Color.Black,
+                        targetValue = frameColors?.second?.let { Color(it) } ?: playerBackground,
                         animationSpec = tween(900),
                         label = "ambientRight",
                     )
@@ -221,7 +237,7 @@ class MainActivity : ComponentActivity() {
                             listOf(ambientLeft, lerp(ambientLeft, ambientRight, 0.5f), ambientRight),
                         )
                     } else {
-                        Brush.horizontalGradient(listOf(Color.Black, Color.Black))
+                        Brush.horizontalGradient(listOf(playerBackground, playerBackground))
                     }
 
                     Box(
@@ -307,9 +323,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                     view.setShutterBackgroundColor(
                                         if (displayMode == VideoDisplayMode.AMBIENT) {
-                                            android.graphics.Color.TRANSPARENT
+                                            transparentArgb
                                         } else {
-                                            android.graphics.Color.BLACK
+                                            playerBackgroundArgb
                                         },
                                     )
                                 },
@@ -323,6 +339,7 @@ class MainActivity : ComponentActivity() {
                                 pin = pinState.pin,
                                 pinSecondsLeft = pinSecondsLeft,
                                 pairingMode = pairingMode,
+                                pairedClients = clients,
                             )
                         }
 
@@ -443,6 +460,7 @@ private fun StandbyPairingScreen(
     pin: String,
     pinSecondsLeft: Long,
     pairingMode: Boolean,
+    pairedClients: List<PairedClient>,
 ) {
     val endpointUrl = ipAddress?.let {
         ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT)
@@ -452,122 +470,335 @@ private fun StandbyPairingScreen(
         ipAddress?.let {
             QrCodeGenerator.generateBitmap(
                 ScreenLoopProtocol.formatEndpointUrl(it, ScreenLoopProtocol.DEFAULT_PORT),
-            )
+            )?.asImageBitmap()
         }
     }
+    val colors = MaterialTheme.colorScheme
+    val cardShape = MaterialTheme.shapes.extraLargeIncreased
+    val linkedClientNames = pairedClients
+        .map { it.deviceName.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B1120)),
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(colors.surfaceContainer, colors.background),
+                ),
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        // Scale with the panel so HD (1366x768), Full HD and 4K all keep a
-        // scannable QR/PIN and an overscan-safe margin.
-        val base = minOf(maxWidth.value, maxHeight.value)
-        val scale = (base / 768f).coerceIn(0.8f, 1.35f)
-        val safePadding = (base * 0.05f).coerceIn(24f, 64f).dp
-        val qrSize = (base * 0.26f).coerceIn(140f, 260f).dp
+        val width = maxWidth.value
+        val height = maxHeight.value
+        val scale = minOf(width / 1280f, height / 720f).coerceIn(0.65f, 1.35f)
+        val safePadding = (minOf(width, height) * 0.05f).coerceIn(16f, 56f).dp
+        val compact = maxWidth < 760.dp || maxHeight < 400.dp
+        val availableHeight = (maxHeight - safePadding * 2).coerceAtLeast(160.dp)
+        val cardModifier = Modifier
+            .padding(safePadding)
+            .widthIn(max = 1040.dp)
+            .heightIn(max = availableHeight)
+            .fillMaxWidth()
 
-        if (!pairingMode) {
+        if (!pairingMode && linkedClientNames.isNotEmpty()) {
             Surface(
-                modifier = Modifier.padding(safePadding),
-                color = Color(0xFF1E293B),
-                shape = RoundedCornerShape(20.dp),
+                modifier = cardModifier,
+                color = colors.surfaceContainerHigh,
+                shape = cardShape,
             ) {
                 Column(
-                    modifier = Modifier.padding((safePadding * 1.2f)),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding((30 * scale).dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
+                    verticalArrangement = Arrangement.spacedBy((14 * scale).dp),
                 ) {
+                    StandbyBadge(scale)
                     Text(
                         text = deviceName,
-                        color = Color.White,
-                        fontSize = (30 * scale).sp,
-                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
+                        style = MaterialTheme.typography.headlineMedium.scaled(scale),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
+                    Surface(
+                        color = colors.primaryContainer,
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = (18 * scale).dp,
+                                vertical = (12 * scale).dp,
+                            ),
+                            horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Link,
+                                contentDescription = null,
+                                tint = colors.onPrimaryContainer,
+                                modifier = Modifier.size((22 * scale).dp),
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.standby_linked_to,
+                                    linkedClientNames.joinToString(", "),
+                                ),
+                                color = colors.onPrimaryContainer,
+                                style = MaterialTheme.typography.titleMedium.scaled(scale),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     Text(
                         text = stringResource(R.string.standby_no_videos),
-                        color = Color(0xFFCBD5E1),
-                        fontSize = (18 * scale).sp,
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge.scaled(scale),
+                        textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = stringResource(R.string.standby_enable_pairing_hint),
-                        color = Color(0xFF94A3B8),
-                        fontSize = (15 * scale).sp,
+                        text = stringResource(R.string.standby_linked_manage_hint),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium.scaled(scale),
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
             return@BoxWithConstraints
         }
 
-        Surface(
-            modifier = Modifier.padding(safePadding),
-            color = Color(0xFF1E293B),
-            shape = RoundedCornerShape(20.dp),
-        ) {
-            Row(
-                modifier = Modifier.padding((safePadding * 0.9f)),
-                horizontalArrangement = Arrangement.spacedBy((32 * scale).dp),
-                verticalAlignment = Alignment.CenterVertically,
+        if (!pairingMode) {
+            Surface(
+                modifier = cardModifier,
+                color = colors.surfaceContainerHigh,
+                shape = cardShape,
             ) {
-                if (qrBitmap != null) {
-                    Image(
-                        bitmap = qrBitmap.asImageBitmap(),
-                        contentDescription = stringResource(R.string.cd_qr),
-                        modifier = Modifier
-                            .size(qrSize)
-                            .background(Color.White, RoundedCornerShape(12.dp))
-                            .padding((8 * scale).dp),
-                    )
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy((10 * scale).dp)) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding((30 * scale).dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy((14 * scale).dp),
+                ) {
+                    StandbyBadge(scale)
                     Text(
                         text = deviceName,
-                        color = Color.White,
-                        fontSize = (30 * scale).sp,
-                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
+                        style = MaterialTheme.typography.headlineMedium.scaled(scale),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = stringResource(R.string.standby_no_videos_with_link),
-                        color = Color(0xFFCBD5E1),
-                        fontSize = (16 * scale).sp,
-                    )
-                    Spacer(modifier = Modifier.height((4 * scale).dp))
-                    Text(
-                        text = endpointUrl,
-                        color = Color(0xFF38BDF8),
-                        fontSize = (20 * scale).sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
+                        text = stringResource(R.string.standby_no_videos),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge.scaled(scale),
+                        textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = stringResource(
-                            R.string.standby_pin,
-                            pin.chunked(3).joinToString(" "),
-                        ),
-                        color = Color(0xFFFACC15),
-                        fontSize = (36 * scale).sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = stringResource(R.string.standby_enable_pairing_hint),
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium.scaled(scale),
+                        textAlign = TextAlign.Center,
                     )
-                    Text(
-                        text = stringResource(
-                            R.string.standby_pin_expires,
-                            pinSecondsLeft / 60,
-                            pinSecondsLeft % 60,
-                        ),
-                        color = Color(0xFF94A3B8),
-                        fontSize = (14 * scale).sp,
+                }
+            }
+            return@BoxWithConstraints
+        }
+
+        val qrSize = if (compact) {
+            (minOf(width * 0.32f, height * 0.24f)).coerceIn(96f, 190f).dp
+        } else {
+            (minOf(width * 0.18f, height * 0.36f)).coerceIn(120f, 220f).dp
+        }
+
+        Surface(
+            modifier = cardModifier,
+            color = colors.surfaceContainerHigh,
+            shape = cardShape,
+        ) {
+            if (compact) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding((20 * scale).dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
+                ) {
+                    StandbyBadge(scale)
+                    StandbyQrCode(qrBitmap = qrBitmap, qrSize = qrSize, scale = scale)
+                    StandbyPairingDetails(
+                        deviceName = deviceName,
+                        endpointUrl = endpointUrl,
+                        pin = pin,
+                        pinSecondsLeft = pinSecondsLeft,
+                        scale = scale,
+                        centered = true,
                     )
-                    Text(
-                        text = stringResource(R.string.standby_open_settings_hint),
-                        color = Color(0xFF94A3B8),
-                        fontSize = (13 * scale).sp,
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding((safePadding * 0.85f)),
+                    horizontalArrangement = Arrangement.spacedBy((28 * scale).dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StandbyQrCode(qrBitmap = qrBitmap, qrSize = qrSize, scale = scale)
+                    StandbyPairingDetails(
+                        deviceName = deviceName,
+                        endpointUrl = endpointUrl,
+                        pin = pin,
+                        pinSecondsLeft = pinSecondsLeft,
+                        scale = scale,
+                        centered = false,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StandbyBadge(scale: Float) {
+    val badgeSize = (64 * scale).dp
+    Box(
+        modifier = Modifier
+            .size(badgeSize)
+            .background(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.extraExtraLarge,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.Tv,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size((34 * scale).dp),
+        )
+    }
+}
+
+@Composable
+private fun StandbyQrCode(
+    qrBitmap: ImageBitmap?,
+    qrSize: Dp,
+    scale: Float,
+) {
+    if (qrBitmap != null) {
+        Surface(
+            modifier = Modifier.size(qrSize),
+            color = MaterialTheme.colorScheme.inverseSurface,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Image(
+                bitmap = qrBitmap,
+                contentDescription = stringResource(R.string.cd_qr),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding((8 * scale).dp),
+            )
+        }
+    } else {
+        Surface(
+            modifier = Modifier.size(qrSize),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_no_wifi),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall.scaled(scale),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StandbyPairingDetails(
+    deviceName: String,
+    endpointUrl: String,
+    pin: String,
+    pinSecondsLeft: Long,
+    scale: Float,
+    centered: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val textAlign = if (centered) TextAlign.Center else TextAlign.Start
+    Column(
+        modifier = modifier,
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy((10 * scale).dp),
+    ) {
+        Text(
+            text = deviceName,
+            color = colors.onSurface,
+            style = MaterialTheme.typography.headlineMedium.scaled(scale),
+            textAlign = textAlign,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = stringResource(R.string.standby_no_videos_with_link),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge.scaled(scale),
+            textAlign = textAlign,
+        )
+        Text(
+            text = endpointUrl,
+            color = colors.primary,
+            style = MaterialTheme.typography.monoTitleMedium.scaled(scale),
+            textAlign = textAlign,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Surface(
+            color = colors.primaryContainer,
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.standby_pin,
+                    pin.chunked(3).joinToString(" "),
+                ),
+                color = colors.onPrimaryContainer,
+                style = MaterialTheme.typography.monoHeadlineMedium.scaled(scale),
+                modifier = Modifier.padding(
+                    horizontal = (16 * scale).dp,
+                    vertical = (6 * scale).dp,
+                ),
+            )
+        }
+        Text(
+            text = stringResource(
+                R.string.standby_pin_expires,
+                pinSecondsLeft / 60,
+                pinSecondsLeft % 60,
+            ),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall.scaled(scale),
+            textAlign = textAlign,
+        )
+        Text(
+            text = stringResource(R.string.standby_open_settings_hint),
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall.scaled(scale),
+            textAlign = textAlign,
+        )
     }
 }

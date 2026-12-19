@@ -6,20 +6,28 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import org.screenloop.shared.ScreenLoopProtocol
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.SocketTimeoutException
 import kotlin.coroutines.resume
 
 data class DiscoveredTv(
@@ -51,6 +59,9 @@ class NsdDiscoveryManager(private val context: Context) {
     private var retryRunnable: Runnable? = null
     private var stopCleanupRunnable: Runnable? = null
     private val resolvingNames = mutableSetOf<String>()
+    @Volatile
+    private var udpSocket: DatagramSocket? = null
+    private var udpJob: Job? = null
 
     private val _discovered = MutableStateFlow<List<DiscoveredTv>>(emptyList())
     val discovered: StateFlow<List<DiscoveredTv>> = _discovered.asStateFlow()
@@ -64,6 +75,7 @@ class NsdDiscoveryManager(private val context: Context) {
             retryAttempts = 0
             wantDiscovery = true
             _discovered.value = emptyList()
+            startUdpDiscovery()
             val active = discoveryListener
             if (active != null) {
                 // Wait for onDiscoveryStopped before starting the new scan.
@@ -78,6 +90,7 @@ class NsdDiscoveryManager(private val context: Context) {
         mainHandler.post {
             wantDiscovery = false
             cancelRetry()
+            stopUdpDiscovery()
             val active = discoveryListener
             if (active != null) {
                 requestStop(active)
@@ -86,6 +99,93 @@ class NsdDiscoveryManager(private val context: Context) {
                 releaseMulticastLock()
             }
         }
+    }
+
+    private fun startUdpDiscovery() {
+        stopUdpDiscovery()
+        udpJob = scope.launch {
+            val socket = runCatching {
+                DatagramSocket().apply {
+                    broadcast = true
+                    soTimeout = UDP_RECEIVE_TIMEOUT_MS.toInt()
+                }
+            }.getOrElse {
+                Log.w(TAG, "No se pudo abrir el socket UDP de descubrimiento", it)
+                return@launch
+            }
+            udpSocket = socket
+            val probe = ScreenLoopProtocol.encodeDiscoveryProbe()
+            val buffer = ByteArray(1024)
+            var nextProbeAt = 0L
+            try {
+                while (isActive) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (now >= nextProbeAt) {
+                        sendUdpProbe(socket, probe)
+                        nextProbeAt = now + UDP_PROBE_INTERVAL_MS
+                    }
+                    try {
+                        val packet = DatagramPacket(buffer, buffer.size)
+                        socket.receive(packet)
+                        val announcement = ScreenLoopProtocol.decodeDiscoveryAnnouncement(
+                            packet.data,
+                            packet.offset,
+                            packet.length,
+                        ) ?: continue
+                        val host = packet.address?.hostAddress ?: continue
+                        val entry = DiscoveredTv(
+                            serviceName = announcement.serviceName,
+                            host = host,
+                            port = announcement.port,
+                        )
+                        mainHandler.post {
+                            if (!wantDiscovery) return@post
+                            _discovered.value = (_discovered.value.filterNot {
+                                it.host == entry.host && it.port == entry.port
+                            } + entry).sortedBy { it.serviceName }
+                        }
+                    } catch (_: SocketTimeoutException) {
+                        // Normal timeout: loop back to send the next probe.
+                    } catch (e: Exception) {
+                        if (isActive) Log.w(TAG, "Error en descubrimiento UDP", e)
+                    }
+                }
+            } finally {
+                runCatching { socket.close() }
+                if (udpSocket === socket) udpSocket = null
+            }
+        }
+    }
+
+    private fun sendUdpProbe(socket: DatagramSocket, probe: ByteArray) {
+        val targets = linkedSetOf("255.255.255.255")
+        runCatching {
+            NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.interfaceAddresses }
+                .mapNotNull { it.broadcast?.hostAddress }
+                .forEach { targets += it }
+        }
+        for (target in targets) {
+            runCatching {
+                val packet = DatagramPacket(
+                    probe,
+                    probe.size,
+                    InetAddress.getByName(target),
+                    ScreenLoopProtocol.DISCOVERY_UDP_PORT,
+                )
+                socket.send(packet)
+            }.onFailure {
+                Log.w(TAG, "No se pudo enviar probe UDP a $target", it)
+            }
+        }
+    }
+
+    private fun stopUdpDiscovery() {
+        udpJob?.cancel()
+        udpJob = null
+        runCatching { udpSocket?.close() }
+        udpSocket = null
     }
 
     private fun startDiscoveryInternal() {
@@ -313,5 +413,7 @@ class NsdDiscoveryManager(private val context: Context) {
         const val STOP_TIMEOUT_MS = 1500L
         const val RETRY_BASE_MS = 1000L
         const val RETRY_MAX_MS = 5000L
+        const val UDP_PROBE_INTERVAL_MS = 1500L
+        const val UDP_RECEIVE_TIMEOUT_MS = 500L
     }
 }
