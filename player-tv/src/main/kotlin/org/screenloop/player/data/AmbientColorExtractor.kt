@@ -108,9 +108,6 @@ class AmbientColorExtractor(
                     atMs += SAMPLE_INTERVAL_MS
                 }
                 AmbientTrack(videoId = videoId, durationMs = durationMs, frames = frames)
-            } catch (e: Exception) {
-                logger.warn("Ambient", "Extracción fallida para $videoId: ${e.message}")
-                null
             } finally {
                 runCatching { retriever.release() }
             }

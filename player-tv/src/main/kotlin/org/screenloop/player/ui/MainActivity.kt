@@ -156,7 +156,9 @@ class MainActivity : ComponentActivity() {
                         animationSpec = tween(900),
                         label = "ambientRight",
                     )
-                    val containerAspect = if (maxHeight > 0.dp) maxWidth / maxHeight else 16f / 9f
+                    val screenWidth = maxWidth
+                    val screenHeight = maxHeight
+                    val containerAspect = if (screenHeight > 0.dp) screenWidth / screenHeight else 16f / 9f
                     val videoAspect = videoSize
                         ?.takeIf { it.width > 0 && it.height > 0 }
                         ?.let { it.width * it.pixelWidthHeightRatio / it.height }
@@ -184,8 +186,8 @@ class MainActivity : ComponentActivity() {
                             AndroidView(
                                 modifier = if (displayMode == VideoDisplayMode.ROTATE) {
                                     Modifier
-                                        .requiredWidth(maxHeight)
-                                        .requiredHeight(maxWidth)
+                                        .requiredWidth(screenHeight)
+                                        .requiredHeight(screenWidth)
                                         .graphicsLayer { rotationZ = 90f }
                                 } else {
                                     Modifier.fillMaxSize()
