@@ -133,11 +133,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        viewModel.startDiscovery()
+        viewModel.onHostStarted()
     }
 
     override fun onStop() {
-        viewModel.stopDiscovery()
+        viewModel.onHostStopped()
         super.onStop()
     }
 

@@ -72,3 +72,6 @@ Devuelve `isPlaying`, `currentItemId`, `currentTitle`, `positionMs`, `durationMs
 
 ### `POST /api/player/{action}`
 Acciones soportadas: `play`, `pause`, `next`, `reload`.
+
+### `POST /api/unpair`
+Revoca el token del controlador que hace la petición para que la TV deje de listarlo como teléfono vinculado. Se usa al olvidar una TV desde el teléfono.

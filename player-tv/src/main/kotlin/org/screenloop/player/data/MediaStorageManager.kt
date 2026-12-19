@@ -4,8 +4,10 @@ import android.media.MediaMetadataRetriever
 import android.os.StatFs
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.screenloop.shared.ScreenLoopJson
 import org.screenloop.shared.UploadStatusResponse
@@ -108,7 +110,12 @@ class MediaStorageManager(
 
         val uploadLock = uploadLocks.computeIfAbsent(safeId) { Mutex() }
         return uploadLock.withLock {
-            writeChunkLocked(safeId, offset, totalSize, originalFileName, title, expectedSha256, channel)
+            // Las escrituras, el checksum y la validación con MediaMetadataRetriever
+            // son bloqueantes: sacarlas del dispatcher de Ktor evita que la TV deje
+            // de atender /api/player y /api/info mientras se sube un video.
+            withContext(Dispatchers.IO) {
+                writeChunkLocked(safeId, offset, totalSize, originalFileName, title, expectedSha256, channel)
+            }
         }
     }
 

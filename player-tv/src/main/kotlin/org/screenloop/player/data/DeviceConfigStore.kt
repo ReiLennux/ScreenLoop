@@ -298,6 +298,22 @@ class DeviceConfigStore(
         }
     }
 
+    /**
+     * Revoca el teléfono dueño de [token]. Lo usa el propio controlador al
+     * olvidar la TV para que la pantalla deje de listarlo como vinculado.
+     */
+    fun revokeClientByToken(token: String?): Boolean {
+        if (token.isNullOrBlank()) return false
+        synchronized(lock) {
+            val target = config.clients.firstOrNull { constantTimeEquals(it.token, token) }
+                ?: return false
+            config = config.copy(clients = config.clients.filterNot { it.id == target.id })
+            saveConfigLocked()
+            _pairedClients.value = config.clients
+            return true
+        }
+    }
+
     private fun createNewPinState(): PinState {
         val number = random.nextInt(1_000_000)
         val pin = "%06d".format(number)

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,8 +22,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -32,9 +35,10 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +58,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -267,6 +272,7 @@ fun SettingsOverlay(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
+                                deviceName = deviceName,
                                 editedName = editedName,
                                 onEditedNameChange = { editedName = it },
                                 endpointUrl = endpointUrl,
@@ -280,7 +286,7 @@ fun SettingsOverlay(
                                 onSelectDisplayMode = onSelectDisplayMode,
                                 onTogglePairingMode = onTogglePairingMode,
                                 onRegeneratePin = onRegeneratePin,
-                                onSaveDeviceName = { onSaveDeviceName(editedName) },
+                                onSaveDeviceName = { onSaveDeviceName(editedName.trim()) },
                             )
                         } else {
                             RightPanel(
@@ -314,6 +320,7 @@ fun SettingsOverlay(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
+                            deviceName = deviceName,
                             editedName = editedName,
                             onEditedNameChange = { editedName = it },
                             endpointUrl = endpointUrl,
@@ -327,7 +334,7 @@ fun SettingsOverlay(
                             onSelectDisplayMode = onSelectDisplayMode,
                             onTogglePairingMode = onTogglePairingMode,
                             onRegeneratePin = onRegeneratePin,
-                            onSaveDeviceName = { onSaveDeviceName(editedName) },
+                            onSaveDeviceName = { onSaveDeviceName(editedName.trim()) },
                         )
                         RightPanel(
                             modifier = Modifier
@@ -393,6 +400,7 @@ private fun HeaderInfo(
 @Composable
 private fun ConnectionPanel(
     modifier: Modifier,
+    deviceName: String,
     editedName: String,
     onEditedNameChange: (String) -> Unit,
     endpointUrl: String,
@@ -410,11 +418,14 @@ private fun ConnectionPanel(
 ) {
     val nameFieldRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val trimmedName = editedName.trim()
+    val nameChanged = trimmedName.isNotEmpty() && trimmedName != deviceName
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
+        color = colors.surfaceContainerLow,
         shape = MaterialTheme.shapes.extraLargeIncreased,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f)),
     ) {
         Column(
             modifier = Modifier
@@ -424,164 +435,257 @@ private fun ConnectionPanel(
             verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
         ) {
             if (pairingMode) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy((14 * scale).dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    color = colors.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.extraLarge,
                 ) {
-                    if (qrImage != null) {
-                        Image(
-                            bitmap = qrImage,
-                            contentDescription = stringResource(R.string.cd_qr_connection),
-                            modifier = Modifier
-                                .size(qrSize)
-                                .background(
-                                    MaterialTheme.colorScheme.inverseSurface,
-                                    MaterialTheme.shapes.medium,
-                                )
-                                .padding((6 * scale).dp),
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(qrSize)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                    MaterialTheme.shapes.medium,
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.settings_no_wifi),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall.scaled(scale),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-
                     Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy((4 * scale).dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding((14 * scale).dp),
+                        verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
                     ) {
-                        FieldLabel(stringResource(R.string.settings_local_address))
-                        Text(
-                            text = endpointUrl,
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.monoTitleMedium.scaled(scale),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(modifier = Modifier.height((2 * scale).dp))
-                        FieldLabel(stringResource(R.string.settings_pairing_pin))
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.large,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy((14 * scale).dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = pinState.pin.chunked(3).joinToString(" "),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                style = MaterialTheme.typography.monoHeadlineMedium.scaled(scale),
-                                modifier = Modifier.padding(
-                                    horizontal = (14 * scale).dp,
-                                    vertical = (4 * scale).dp,
-                                ),
+                            if (qrImage != null) {
+                                Image(
+                                    bitmap = qrImage,
+                                    contentDescription = stringResource(R.string.cd_qr_connection),
+                                    modifier = Modifier
+                                        .size(qrSize)
+                                        .background(
+                                            colors.inverseSurface,
+                                            MaterialTheme.shapes.large,
+                                        )
+                                        .padding((6 * scale).dp),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(qrSize)
+                                        .background(
+                                            colors.surfaceVariant,
+                                            MaterialTheme.shapes.large,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_no_wifi),
+                                        color = colors.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall.scaled(scale),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy((4 * scale).dp),
+                            ) {
+                                FieldLabel(stringResource(R.string.settings_local_address))
+                                Text(
+                                    text = endpointUrl,
+                                    color = colors.primary,
+                                    style = MaterialTheme.typography.monoTitleMedium.scaled(scale),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(modifier = Modifier.height((2 * scale).dp))
+                                FieldLabel(stringResource(R.string.settings_pairing_pin))
+                                Surface(
+                                    color = colors.primaryContainer,
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Text(
+                                        text = pinState.pin.chunked(3).joinToString(" "),
+                                        color = colors.onPrimaryContainer,
+                                        style = MaterialTheme.typography.monoHeadlineMedium.scaled(scale),
+                                        modifier = Modifier.padding(
+                                            horizontal = (14 * scale).dp,
+                                            vertical = (4 * scale).dp,
+                                        ),
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_pin_expires,
+                                        pinSecondsLeft / 60,
+                                        pinSecondsLeft % 60,
+                                    ),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall.scaled(scale),
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_attempts_left,
+                                        pinState.remainingAttempts,
+                                    ),
+                                    color = colors.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall.scaled(scale),
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TvActionButton(
+                                label = stringResource(R.string.action_generate_pin),
+                                modifier = Modifier.weight(1f),
+                                onClick = onRegeneratePin,
+                            )
+                            TvActionButton(
+                                label = stringResource(R.string.action_hide_qr_pin),
+                                modifier = Modifier.weight(1f),
+                                onClick = { onTogglePairingMode(false) },
                             )
                         }
-                        Text(
-                            text = stringResource(
-                                R.string.settings_pin_expires,
-                                pinSecondsLeft / 60,
-                                pinSecondsLeft % 60,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall.scaled(scale),
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.settings_attempts_left,
-                                pinState.remainingAttempts,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall.scaled(scale),
-                        )
                     }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TvActionButton(
-                        label = stringResource(R.string.action_generate_pin),
-                        modifier = Modifier.weight(1f),
-                        onClick = onRegeneratePin,
-                    )
-                    TvActionButton(
-                        label = stringResource(R.string.action_hide_qr_pin),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onTogglePairingMode(false) },
-                    )
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy((8 * scale).dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_pairing_disabled),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium.scaled(scale),
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_pairing_disabled_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall.scaled(scale),
-                    )
-                    TvActionButton(
-                        label = stringResource(R.string.action_enable_pairing),
-                        isPrimary = true,
-                        onClick = { onTogglePairingMode(true) },
-                    )
+                Surface(
+                    color = colors.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.extraLarge,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding((16 * scale).dp),
+                        verticalArrangement = Arrangement.spacedBy((8 * scale).dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                color = colors.primaryContainer,
+                                shape = MaterialTheme.shapes.large,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Link,
+                                    contentDescription = null,
+                                    tint = colors.onPrimaryContainer,
+                                    modifier = Modifier
+                                        .padding((8 * scale).dp)
+                                        .size((18 * scale).dp),
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.settings_pairing_disabled),
+                                color = colors.onSurface,
+                                style = MaterialTheme.typography.titleMedium.scaled(scale),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.settings_pairing_disabled_hint),
+                            color = colors.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall.scaled(scale),
+                        )
+                        TvActionButton(
+                            label = stringResource(R.string.action_enable_pairing),
+                            icon = Icons.Default.Link,
+                            isPrimary = true,
+                            onClick = { onTogglePairingMode(true) },
+                        )
+                    }
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FieldLabel(stringResource(R.string.settings_video_mode))
-            TvOptionButtonGroup(
-                options = VideoDisplayMode.entries,
-                selected = displayMode,
-                label = { videoDisplayModeLabel(it) },
-                onSelect = onSelectDisplayMode,
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FieldLabel(stringResource(R.string.settings_screen_name))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                color = colors.surfaceContainerHigh,
+                shape = MaterialTheme.shapes.extraLarge,
             ) {
-                OutlinedTextField(
-                    value = editedName,
-                    onValueChange = onEditedNameChange,
-                    singleLine = true,
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .bringIntoViewRequester(nameFieldRequester)
-                        .onFocusChanged { state ->
-                            if (state.isFocused) {
-                                scope.launch {
-                                    runCatching { nameFieldRequester.bringIntoView() }
-                                }
-                            }
-                        },
-                    shape = MaterialTheme.shapes.medium,
-                    textStyle = MaterialTheme.typography.bodyMedium
-                        .scaled(scale)
-                        .copy(color = MaterialTheme.colorScheme.onSurface),
-                )
-                TvActionButton(
-                    label = stringResource(R.string.action_save),
-                    onClick = onSaveDeviceName,
-                )
+                        .fillMaxWidth()
+                        .padding((16 * scale).dp),
+                    verticalArrangement = Arrangement.spacedBy((12 * scale).dp),
+                ) {
+                    FieldLabel(stringResource(R.string.settings_video_mode))
+                    TvOptionButtonGroup(
+                        options = VideoDisplayMode.entries,
+                        selected = displayMode,
+                        label = { videoDisplayModeLabel(it) },
+                        onSelect = onSelectDisplayMode,
+                    )
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            color = colors.primaryContainer,
+                            shape = MaterialTheme.shapes.large,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = colors.onPrimaryContainer,
+                                modifier = Modifier
+                                    .padding((8 * scale).dp)
+                                    .size((18 * scale).dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_screen_name),
+                                color = colors.onSurface,
+                                style = MaterialTheme.typography.titleMedium.scaled(scale),
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_screen_name_hint),
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall.scaled(scale),
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = editedName,
+                            onValueChange = onEditedNameChange,
+                            singleLine = true,
+                            label = { Text(stringResource(R.string.settings_screen_name)) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Tv, contentDescription = null)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .bringIntoViewRequester(nameFieldRequester)
+                                .onFocusChanged { state ->
+                                    if (state.isFocused) {
+                                        scope.launch {
+                                            runCatching { nameFieldRequester.bringIntoView() }
+                                        }
+                                    }
+                                },
+                            shape = MaterialTheme.shapes.extraLarge,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = colors.surfaceContainerLowest,
+                                unfocusedContainerColor = colors.surfaceContainerLowest,
+                                focusedBorderColor = colors.primary,
+                                unfocusedBorderColor = colors.outlineVariant,
+                            ),
+                            textStyle = MaterialTheme.typography.bodyLarge
+                                .scaled(scale)
+                                .copy(color = colors.onSurface),
+                        )
+                        TvActionButton(
+                            label = stringResource(R.string.action_save),
+                            icon = Icons.Default.Check,
+                            isPrimary = nameChanged,
+                            enabled = nameChanged,
+                            onClick = onSaveDeviceName,
+                        )
+                    }
+                }
             }
         }
     }
@@ -606,11 +710,12 @@ private fun RightPanel(
     onRevokeClient: (String) -> Unit,
     onClearLogs: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
+        color = colors.surfaceContainerLow,
         shape = MaterialTheme.shapes.extraLargeIncreased,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.7f)),
     ) {
         if (showDiagnostics) {
             DiagnosticsPanel(
@@ -628,90 +733,121 @@ private fun RightPanel(
                 verticalArrangement = Arrangement.spacedBy((10 * scale).dp),
             ) {
                 if (displayMode == VideoDisplayMode.AMBIENT) {
-                    Text(
-                        text = stringResource(R.string.settings_side_images_title),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium.scaled(scale),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Surface(
+                        color = colors.surfaceContainerHigh,
+                        shape = MaterialTheme.shapes.extraLarge,
                     ) {
-                        TvActionButton(
-                            label = stringResource(
-                                if (sideImages.containsKey(SideImageSlot.LEFT)) {
-                                    R.string.action_change_left
-                                } else {
-                                    R.string.action_choose_left
-                                },
-                            ),
-                            modifier = Modifier.weight(1f),
-                            onClick = { onPickSideImage(SideImageSlot.LEFT) },
-                        )
-                        TvActionButton(
-                            label = stringResource(
-                                if (sideImages.containsKey(SideImageSlot.RIGHT)) {
-                                    R.string.action_change_right
-                                } else {
-                                    R.string.action_choose_right
-                                },
-                            ),
-                            modifier = Modifier.weight(1f),
-                            onClick = { onPickSideImage(SideImageSlot.RIGHT) },
-                        )
-                    }
-                    if (sideImages.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding((16 * scale).dp),
+                            verticalArrangement = Arrangement.spacedBy((10 * scale).dp),
                         ) {
-                            if (sideImages.containsKey(SideImageSlot.LEFT)) {
-                                TvActionButton(
-                                    label = stringResource(R.string.action_remove_left),
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { onClearSideImage(SideImageSlot.LEFT) },
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy((10 * scale).dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    color = colors.primaryContainer,
+                                    shape = MaterialTheme.shapes.large,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tv,
+                                        contentDescription = null,
+                                        tint = colors.onPrimaryContainer,
+                                        modifier = Modifier
+                                            .padding((8 * scale).dp)
+                                            .size((18 * scale).dp),
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.settings_side_images_title),
+                                    color = colors.onSurface,
+                                    style = MaterialTheme.typography.titleMedium.scaled(scale),
                                 )
                             }
-                            if (sideImages.containsKey(SideImageSlot.RIGHT)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 TvActionButton(
-                                    label = stringResource(R.string.action_remove_right),
+                                    label = stringResource(
+                                        if (sideImages.containsKey(SideImageSlot.LEFT)) {
+                                            R.string.action_change_left
+                                        } else {
+                                            R.string.action_choose_left
+                                        },
+                                    ),
                                     modifier = Modifier.weight(1f),
-                                    onClick = { onClearSideImage(SideImageSlot.RIGHT) },
+                                    onClick = { onPickSideImage(SideImageSlot.LEFT) },
+                                )
+                                TvActionButton(
+                                    label = stringResource(
+                                        if (sideImages.containsKey(SideImageSlot.RIGHT)) {
+                                            R.string.action_change_right
+                                        } else {
+                                            R.string.action_choose_right
+                                        },
+                                    ),
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onPickSideImage(SideImageSlot.RIGHT) },
                                 )
                             }
+                            if (sideImages.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (sideImages.containsKey(SideImageSlot.LEFT)) {
+                                        TvActionButton(
+                                            label = stringResource(R.string.action_remove_left),
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { onClearSideImage(SideImageSlot.LEFT) },
+                                        )
+                                    }
+                                    if (sideImages.containsKey(SideImageSlot.RIGHT)) {
+                                        TvActionButton(
+                                            label = stringResource(R.string.action_remove_right),
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { onClearSideImage(SideImageSlot.RIGHT) },
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    FieldLabel(stringResource(R.string.settings_size))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.settings_percent,
+                                            (sideImageScale * 100).toInt(),
+                                        ),
+                                        color = colors.onSurface,
+                                        style = MaterialTheme.typography.titleLarge.scaled(scale),
+                                    )
+                                }
+                                TvActionButton(
+                                    label = "−",
+                                    onClick = { onChangeSideImageScale(sideImageScale - 0.1f) },
+                                )
+                                TvActionButton(
+                                    label = "+",
+                                    onClick = { onChangeSideImageScale(sideImageScale + 0.1f) },
+                                )
+                            }
+                            FieldLabel(stringResource(R.string.settings_view))
+                            TvOptionButtonGroup(
+                                options = SideImageFit.entries,
+                                selected = sideImageFit,
+                                label = { sideImageFitLabel(it) },
+                                onSelect = onSelectSideImageFit,
+                            )
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FieldLabel(stringResource(R.string.settings_size))
-                        TvActionButton(
-                            label = "−",
-                            onClick = { onChangeSideImageScale(sideImageScale - 0.1f) },
-                        )
-                        Text(
-                            text = stringResource(
-                                R.string.settings_percent,
-                                (sideImageScale * 100).toInt(),
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.bodyMedium.scaled(scale),
-                        )
-                        TvActionButton(
-                            label = "+",
-                            onClick = { onChangeSideImageScale(sideImageScale + 0.1f) },
-                        )
-                    }
-                    FieldLabel(stringResource(R.string.settings_view))
-                    TvOptionButtonGroup(
-                        options = SideImageFit.entries,
-                        selected = sideImageFit,
-                        label = { sideImageFitLabel(it) },
-                        onSelect = onSelectSideImageFit,
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
 
                 Text(
@@ -757,8 +893,8 @@ private fun PairedClientRow(
     onRevoke: () -> Unit,
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.extraLarge,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -768,6 +904,19 @@ private fun PairedClientRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.large,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Link,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .padding((8 * scale).dp)
+                        .size((18 * scale).dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = client.deviceName,
@@ -914,21 +1063,17 @@ private fun TvActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isPrimary: Boolean = false,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val coroutineScope = rememberCoroutineScope()
     val scale by animateFloatAsState(
-        targetValue = if (focused) 1.05f else 1f,
+        targetValue = if (focused) 1.06f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
         label = "tvButtonFocusScale",
     )
-    val shape = CircleShape
-    val focusModifier = if (focused) {
-        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
-    } else {
-        Modifier
-    }
     val baseModifier = modifier
         .bringIntoViewRequester(bringIntoViewRequester)
         .onFocusChanged { state ->
@@ -943,69 +1088,50 @@ private fun TvActionButton(
             scaleX = scale
             scaleY = scale
         }
-        .then(focusModifier)
-    val labelStyle = MaterialTheme.typography.labelLarge.scaled(LocalTvUiScale.current)
-
-    if (isPrimary) {
-        Button(
-            onClick = onClick,
-            modifier = baseModifier,
-            shape = shape,
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (focused) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer
-                },
-                contentColor = if (focused) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                },
-            ),
-        ) {
-            Text(
-                text = label,
-                style = labelStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    val uiScale = LocalTvUiScale.current
+    val labelStyle = MaterialTheme.typography.labelLarge.scaled(uiScale)
+    val colors = MaterialTheme.colorScheme
+    val containerColor = when {
+        !enabled -> colors.surfaceContainerHighest
+        focused -> colors.primary
+        isPrimary -> colors.primaryContainer
+        else -> colors.secondaryContainer
+    }
+    val contentColor = when {
+        !enabled -> colors.onSurface.copy(alpha = 0.38f)
+        focused -> colors.onPrimary
+        isPrimary -> colors.onPrimaryContainer
+        else -> colors.onSecondaryContainer
+    }
+    Button(
+        onClick = onClick,
+        modifier = baseModifier,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = colors.surfaceContainerHighest,
+            disabledContentColor = colors.onSurface.copy(alpha = 0.38f),
+        ),
+        contentPadding = PaddingValues(
+            horizontal = (18 * uiScale).dp,
+            vertical = (10 * uiScale).dp,
+        ),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size((18 * uiScale).dp),
             )
+            Spacer(modifier = Modifier.size((8 * uiScale).dp))
         }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            modifier = baseModifier,
-            shape = shape,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            border = BorderStroke(
-                1.dp,
-                if (focused) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                },
-            ),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = if (focused) {
-                    MaterialTheme.colorScheme.surfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-                contentColor = if (focused) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            ),
-        ) {
-            Text(
-                text = label,
-                style = labelStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = label,
+            style = labelStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
