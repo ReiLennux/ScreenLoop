@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.screenloop.player.data.PairedClient
 import org.screenloop.player.data.PinState
+import org.screenloop.player.data.VideoDisplayMode
 import org.screenloop.shared.PlayerStatusResponse
 import org.screenloop.shared.ScreenLoopProtocol
 
@@ -68,6 +69,8 @@ fun SettingsOverlay(
     playlistCount: Int,
     logs: List<String>,
     pairingMode: Boolean,
+    displayMode: VideoDisplayMode,
+    onSelectDisplayMode: (VideoDisplayMode) -> Unit,
     onTogglePairingMode: (Boolean) -> Unit,
     onSaveDeviceName: (String) -> Unit,
     onRegeneratePin: () -> Unit,
@@ -277,6 +280,16 @@ fun SettingsOverlay(
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Modo de video", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                VideoDisplayMode.entries.forEach { mode ->
+                                    TvActionButton(
+                                        label = if (displayMode == mode) "● ${mode.label}" else mode.label,
+                                        isPrimary = displayMode == mode,
+                                        onClick = { onSelectDisplayMode(mode) },
+                                    )
+                                }
+                            }
                             Text("Nombre de esta pantalla", color = Color(0xFF94A3B8), fontSize = 12.sp)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,

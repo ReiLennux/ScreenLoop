@@ -24,6 +24,7 @@ data class DeviceConfigData(
     val deviceId: String,
     val deviceName: String,
     val clients: List<PairedClient> = emptyList(),
+    val displayMode: String = VideoDisplayMode.ADJUST.storageKey,
 )
 
 data class PinState(
@@ -66,11 +67,15 @@ class DeviceConfigStore(
     private val _pairingMode = MutableStateFlow(false)
     val pairingMode: StateFlow<Boolean> = _pairingMode.asStateFlow()
 
+    private val _displayMode = MutableStateFlow(VideoDisplayMode.ADJUST)
+    val displayMode: StateFlow<VideoDisplayMode> = _displayMode.asStateFlow()
+
     init {
         configDir.mkdirs()
         config = loadOrCreateConfig()
         _deviceName.value = config.deviceName
         _pairedClients.value = config.clients
+        _displayMode.value = VideoDisplayMode.fromKey(config.displayMode)
     }
 
     val deviceId: String
@@ -83,6 +88,19 @@ class DeviceConfigStore(
             config = config.copy(deviceName = cleaned)
             saveConfigLocked()
             _deviceName.value = cleaned
+        }
+    }
+
+    /**
+     * Cambia y persiste el modo de encaje del video en esta pantalla.
+     *
+     * @param mode modo seleccionado en Ajustes.
+     */
+    fun setDisplayMode(mode: VideoDisplayMode) {
+        synchronized(lock) {
+            config = config.copy(displayMode = mode.storageKey)
+            saveConfigLocked()
+            _displayMode.value = mode
         }
     }
 

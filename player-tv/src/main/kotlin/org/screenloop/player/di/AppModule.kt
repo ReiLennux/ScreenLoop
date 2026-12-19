@@ -6,6 +6,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import org.screenloop.player.data.AmbientColorExtractor
+import org.screenloop.player.data.AmbientColorRepository
 import org.screenloop.player.data.AppLogger
 import org.screenloop.player.data.DeviceConfigStore
 import org.screenloop.player.data.MediaStorageManager
@@ -45,6 +47,20 @@ object AppModule {
         baseDir = context.getExternalFilesDir(null) ?: context.filesDir,
         logger = logger,
     )
+
+    @Provides
+    @Singleton
+    fun provideAmbientColorRepository(
+        @ApplicationContext context: Context,
+        logger: AppLogger,
+    ): AmbientColorRepository = AmbientColorRepository(context.filesDir, logger)
+
+    @Provides
+    @Singleton
+    fun provideAmbientColorExtractor(
+        repository: AmbientColorRepository,
+        logger: AppLogger,
+    ): AmbientColorExtractor = AmbientColorExtractor(repository, logger)
 
     @Provides
     @Singleton

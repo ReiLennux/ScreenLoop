@@ -8,6 +8,8 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.annotation.OptIn
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -33,8 +37,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,10 +57,12 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.delay
 import org.screenloop.player.R
+import org.screenloop.player.data.AmbientColorRepository
 import org.screenloop.player.data.AppLogger
 import org.screenloop.player.data.DeviceConfigStore
 import org.screenloop.player.data.MediaStorageManager
 import org.screenloop.player.data.PlaylistRepository
+import org.screenloop.player.data.VideoDisplayMode
 import org.screenloop.player.playback.PlayerController
 import org.screenloop.player.service.SignageService
 import org.screenloop.player.ui.theme.PlayerTheme
@@ -81,6 +90,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var logger: AppLogger
+
+    @Inject
+    lateinit var ambientColorRepository: AmbientColorRepository
 
     private var showSettings by mutableStateOf(false)
     private var playerView: PlayerView? = null
@@ -113,15 +125,16 @@ class MainActivity : ComponentActivity() {
                 val playerStatus by playerController.status.collectAsState()
                 val videoSize by playerController.videoSize.collectAsState()
                 val logs by logger.recentLogs.collectAsState()
+                val displayMode by configStore.displayMode.collectAsState()
+                val ambientTracks by ambientColorRepository.tracks.collectAsState()
                 val ipAddress = remember(showSettings, playlist.version) {
                     QrCodeGenerator.getLocalIpv4Address()
                 }
                 val hasActiveVideos = playlist.items.any { it.enabled }
 
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black)
                         .clickable {
                             if (!showSettings) {
                                 configStore.getOrRefreshActivePin()
@@ -129,67 +142,129 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                 ) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            // Defined in res/layout/player_view.xml with surface_type=texture_view
-                            // so the aspect-ratio transform stays in sync when switching between
-                            // portrait and landscape videos on TV.
-                            val view = LayoutInflater.from(ctx)
-                                .inflate(R.layout.player_view, null) as PlayerView
-                            view.apply {
-                                layoutParams = ViewGroup.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                )
-                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                keepScreenOn = true
-                                this.player = player
-                                playerView = this
-                            }
-                        },
-                        update = { view ->
-                            playerView = view
-                            if (view.player !== player) {
-                                view.player = player
-                            }
-                            if (videoSize != null) {
-                                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                view.requestLayout()
-                                view.invalidate()
-                            }
-                        },
+                    val currentTrack = playerStatus.currentItemId?.let { ambientTracks[it] }
+                    val frameColors = remember(currentTrack, playerStatus.positionMs) {
+                        currentTrack?.colorsAt(playerStatus.positionMs)
+                    }
+                    val ambientLeft by animateColorAsState(
+                        targetValue = frameColors?.first?.let { Color(it) } ?: Color.Black,
+                        animationSpec = tween(900),
+                        label = "ambientLeft",
                     )
-
-                    if (!hasActiveVideos && !showSettings) {
-                        StandbyPairingScreen(
-                            deviceName = deviceName,
-                            ipAddress = ipAddress,
-                            pin = pinState.pin,
-                            pinSecondsLeft = pinSecondsLeft,
-                            pairingMode = pairingMode,
+                    val ambientRight by animateColorAsState(
+                        targetValue = frameColors?.second?.let { Color(it) } ?: Color.Black,
+                        animationSpec = tween(900),
+                        label = "ambientRight",
+                    )
+                    val containerAspect = if (maxHeight > 0.dp) maxWidth / maxHeight else 16f / 9f
+                    val videoAspect = videoSize
+                        ?.takeIf { it.width > 0 && it.height > 0 }
+                        ?.let { it.width * it.pixelWidthHeightRatio / it.height }
+                    val videoFillsScreen = videoAspect != null && videoAspect >= containerAspect - 0.02f
+                    val showAmbient = displayMode == VideoDisplayMode.AMBIENT &&
+                        frameColors != null &&
+                        !videoFillsScreen
+                    val backgroundBrush = if (showAmbient) {
+                        Brush.horizontalGradient(
+                            listOf(ambientLeft, lerp(ambientLeft, ambientRight, 0.5f), ambientRight),
                         )
+                    } else {
+                        Brush.horizontalGradient(listOf(Color.Black, Color.Black))
                     }
 
-                    if (showSettings) {
-                        SettingsOverlay(
-                            deviceName = deviceName,
-                            ipAddress = ipAddress,
-                            pinState = pinState,
-                            pairedClients = clients,
-                            playerStatus = playerStatus,
-                            freeSpaceBytes = storageManager.getFreeSpaceBytes(),
-                            totalSpaceBytes = storageManager.getTotalSpaceBytes(),
-                            playlistCount = playlist.items.size,
-                            logs = logs,
-                            pairingMode = pairingMode,
-                            onTogglePairingMode = { configStore.setPairingMode(it) },
-                            onSaveDeviceName = { configStore.setDeviceName(it) },
-                            onRegeneratePin = { configStore.regeneratePin() },
-                            onRevokeClient = { configStore.revokeClient(it) },
-                            onClearLogs = { logger.clear() },
-                            onClose = { showSettings = false },
-                        )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(backgroundBrush),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AndroidView(
+                                modifier = if (displayMode == VideoDisplayMode.ROTATE) {
+                                    Modifier
+                                        .requiredWidth(maxHeight)
+                                        .requiredHeight(maxWidth)
+                                        .graphicsLayer { rotationZ = 90f }
+                                } else {
+                                    Modifier.fillMaxSize()
+                                },
+                                factory = { ctx ->
+                                    // Defined in res/layout/player_view.xml with surface_type=texture_view
+                                    // so the aspect-ratio transform stays in sync when switching between
+                                    // portrait and landscape videos on TV.
+                                    val view = LayoutInflater.from(ctx)
+                                        .inflate(R.layout.player_view, null) as PlayerView
+                                    view.apply {
+                                        layoutParams = ViewGroup.LayoutParams(
+                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                        )
+                                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        keepScreenOn = true
+                                        this.player = player
+                                        playerView = this
+                                    }
+                                },
+                                update = { view ->
+                                    playerView = view
+                                    if (view.player !== player) {
+                                        view.player = player
+                                    }
+                                    val targetResize = if (displayMode == VideoDisplayMode.FILL) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                    } else {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    }
+                                    if (view.resizeMode != targetResize) {
+                                        view.resizeMode = targetResize
+                                        view.requestLayout()
+                                        view.invalidate()
+                                    }
+                                    view.setShutterBackgroundColor(
+                                        if (displayMode == VideoDisplayMode.AMBIENT) {
+                                            android.graphics.Color.TRANSPARENT
+                                        } else {
+                                            android.graphics.Color.BLACK
+                                        },
+                                    )
+                                },
+                            )
+                        }
+
+                        if (!hasActiveVideos && !showSettings) {
+                            StandbyPairingScreen(
+                                deviceName = deviceName,
+                                ipAddress = ipAddress,
+                                pin = pinState.pin,
+                                pinSecondsLeft = pinSecondsLeft,
+                                pairingMode = pairingMode,
+                            )
+                        }
+
+                        if (showSettings) {
+                            SettingsOverlay(
+                                deviceName = deviceName,
+                                ipAddress = ipAddress,
+                                pinState = pinState,
+                                pairedClients = clients,
+                                playerStatus = playerStatus,
+                                freeSpaceBytes = storageManager.getFreeSpaceBytes(),
+                                totalSpaceBytes = storageManager.getTotalSpaceBytes(),
+                                playlistCount = playlist.items.size,
+                                logs = logs,
+                                pairingMode = pairingMode,
+                                displayMode = displayMode,
+                                onSelectDisplayMode = { configStore.setDisplayMode(it) },
+                                onTogglePairingMode = { configStore.setPairingMode(it) },
+                                onSaveDeviceName = { configStore.setDeviceName(it) },
+                                onRegeneratePin = { configStore.regeneratePin() },
+                                onRevokeClient = { configStore.revokeClient(it) },
+                                onClearLogs = { logger.clear() },
+                                onClose = { showSettings = false },
+                            )
+                        }
                     }
                 }
             }
