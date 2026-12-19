@@ -11,6 +11,7 @@
     <string name="cd_qr">QR ScreenLoop</string>
     <string name="standby_no_videos_with_link">No hay videos activos. Vincula tu teléfono con ScreenLoop:</string>
     <string name="standby_pin">PIN: %1$s</string>
+    <string name="standby_pin_label">PIN:</string>
     <string name="standby_pin_expires">Caduca en %1$02d:%2$02d</string>
     <string name="standby_linked_to">Vinculada a %1$s</string>
     <string name="standby_linked_manage_hint">Abre Ajustes con el control remoto para gestionar los teléfonos vinculados.</string>
