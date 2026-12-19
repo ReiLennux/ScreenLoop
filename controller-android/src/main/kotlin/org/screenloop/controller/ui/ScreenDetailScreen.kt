@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,20 +34,16 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShapeDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -96,8 +95,13 @@ fun ScreenDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Actualizar")
+                    IconButton(
+                        onClick = {
+                            onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD)
+                            onRefresh()
+                        },
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Recargar")
                     }
                 },
             )
@@ -338,125 +342,107 @@ private fun LazyListScope.addPlaylistItems(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DeviceControlCard(
     state: ScreenDetailUiState,
     onPlayerAction: (String) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+    ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val info = state.info
             val status = state.playerStatus
-            Text(
-                text = "${state.screen.host}:${state.screen.port}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (info != null) {
-                Text(
-                    text = "Espacio libre: ${formatBytes(info.freeSpaceBytes)} / ${formatBytes(info.totalSpaceBytes)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            if (status != null) {
-                val nowPlaying = status.currentTitle ?: "Sin reproducción activa"
-                Text(
-                    text = "${if (status.isPlaying) "Reproduciendo" else "Pausado"}: $nowPlaying",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-
-            ButtonGroup(
+            val isPlaying = status?.isPlaying == true
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                overflowIndicator = { menuState ->
-                    ButtonGroupDefaults.OverflowIndicator(menuState)
-                },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                customItem(
-                    buttonGroupContent = {
-                        OutlinedButton(
-                            onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PLAY) },
-                            modifier = Modifier.weight(1f),
-                            shape = ButtonGroupDefaults.connectedLeadingButtonShape,
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = state.screen.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = when {
+                            status == null -> "Sin conexión"
+                            else -> "${if (isPlaying) "Reproduciendo" else "Pausado"}: " +
+                                (status.currentTitle ?: "Sin reproducción activa")
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_NEXT) },
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.SkipNext,
+                                contentDescription = "Siguiente",
+                            )
                         }
-                    },
-                    menuContent = { menuState ->
-                        DropdownMenuItem(
-                            text = { Text("Reproducir") },
-                            onClick = {
-                                onPlayerAction(ScreenLoopProtocol.ACTION_PLAY)
-                                menuState.dismiss()
-                            },
-                        )
-                    },
-                )
-                customItem(
-                    buttonGroupContent = {
-                        OutlinedButton(
-                            onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PAUSE) },
-                            modifier = Modifier.weight(1f),
-                            shape = ShapeDefaults.Small,
-                        ) {
-                            Icon(Icons.Default.Pause, contentDescription = "Pausar")
+                    }
+                    Surface(
+                        onClick = {
+                            onPlayerAction(
+                                if (isPlaying) ScreenLoopProtocol.ACTION_PAUSE
+                                else ScreenLoopProtocol.ACTION_PLAY,
+                            )
+                        },
+                        modifier = Modifier.size(60.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (isPlaying) "Pausar" else "Reproducir",
+                                modifier = Modifier.size(32.dp),
+                            )
                         }
-                    },
-                    menuContent = { menuState ->
-                        DropdownMenuItem(
-                            text = { Text("Pausar") },
-                            onClick = {
-                                onPlayerAction(ScreenLoopProtocol.ACTION_PAUSE)
-                                menuState.dismiss()
-                            },
-                        )
-                    },
-                )
-                customItem(
-                    buttonGroupContent = {
-                        OutlinedButton(
-                            onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_NEXT) },
-                            modifier = Modifier.weight(1f),
-                            shape = ShapeDefaults.Small,
-                        ) {
-                            Icon(Icons.Default.SkipNext, contentDescription = "Siguiente")
-                        }
-                    },
-                    menuContent = { menuState ->
-                        DropdownMenuItem(
-                            text = { Text("Siguiente") },
-                            onClick = {
-                                onPlayerAction(ScreenLoopProtocol.ACTION_NEXT)
-                                menuState.dismiss()
-                            },
-                        )
-                    },
-                )
-                customItem(
-                    buttonGroupContent = {
-                        OutlinedButton(
-                            onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD) },
-                            modifier = Modifier.weight(1f),
-                            shape = ButtonGroupDefaults.connectedTrailingButtonShape,
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = "Recargar")
-                        }
-                    },
-                    menuContent = { menuState ->
-                        DropdownMenuItem(
-                            text = { Text("Recargar") },
-                            onClick = {
-                                onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD)
-                                menuState.dismiss()
-                            },
-                        )
-                    },
-                )
+                    }
+                }
             }
+            val meta = buildList {
+                add("IP ${state.screen.host}:${state.screen.port}")
+                state.info?.let {
+                    add(
+                        "Libre ${formatBytes(it.freeSpaceBytes)} / ${formatBytes(it.totalSpaceBytes)}",
+                    )
+                }
+            }.joinToString(" · ")
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
