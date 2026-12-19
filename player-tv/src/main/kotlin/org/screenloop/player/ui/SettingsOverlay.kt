@@ -552,12 +552,13 @@ fun SettingsOverlay(
                                     onClick = onClearLogs,
                                 )
                             }
-                            if (playerStatus.lastError != null) {
+                            val lastError = playerStatus.lastError
+                            if (lastError != null) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
                                     text = stringResource(
                                         R.string.settings_last_error,
-                                        playerStatus.lastError,
+                                        lastError,
                                     ),
                                     color = Color(0xFFFCA5A5),
                                     fontSize = 12.sp,

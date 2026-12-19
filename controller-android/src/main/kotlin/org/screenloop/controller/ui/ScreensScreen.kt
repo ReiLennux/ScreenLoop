@@ -110,6 +110,8 @@ fun ScreensScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                val scanQrLabel = stringResource(R.string.action_scan_qr)
+                val manualIpLabel = stringResource(R.string.action_manual_ip)
                 ButtonGroup(
                     modifier = Modifier.fillMaxWidth(),
                     overflowIndicator = { menuState ->
@@ -118,13 +120,13 @@ fun ScreensScreen(
                 ) {
                     clickableItem(
                         onClick = onScanQrClick,
-                        label = stringResource(R.string.action_scan_qr),
+                        label = scanQrLabel,
                         icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
                         weight = 1f,
                     )
                     clickableItem(
                         onClick = { onEvent(ScreensFormEvent.ManualAddressDialogOpened) },
-                        label = stringResource(R.string.action_manual_ip),
+                        label = manualIpLabel,
                         icon = { Icon(Icons.Default.Add, contentDescription = null) },
                         weight = 1f,
                     )
