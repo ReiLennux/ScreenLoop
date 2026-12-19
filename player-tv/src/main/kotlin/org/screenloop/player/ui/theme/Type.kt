@@ -8,8 +8,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import org.screenloop.player.R
 
-private const val TvFontScale = 1.15f
-
 private val DmSans = FontFamily(
     Font(R.font.dm_sans_regular, FontWeight.Normal),
     Font(R.font.dm_sans_medium, FontWeight.Medium),
@@ -24,31 +22,33 @@ private val JetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono_bold, FontWeight.Bold),
 )
 
-private val baseline = Typography()
-
-private fun TextStyle.forTv(weight: FontWeight? = null): TextStyle = copy(
+private fun dmStyle(size: Int, lineHeight: Int, weight: FontWeight): TextStyle = TextStyle(
     fontFamily = DmSans,
-    fontWeight = weight ?: this.fontWeight,
-    fontSize = (fontSize.value * TvFontScale).sp,
-    lineHeight = (lineHeight.value * TvFontScale).sp,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp,
 )
 
+/**
+ * Escala tipográfica de TV pensada para 960x540 dp y lectura a 3 metros.
+ * Los tamaños en sp respetan el escalado de fuente del sistema.
+ */
 val AppTypography = Typography(
-    displayLarge = baseline.displayLarge.forTv(),
-    displayMedium = baseline.displayMedium.forTv(),
-    displaySmall = baseline.displaySmall.forTv(),
-    headlineLarge = baseline.headlineLarge.forTv(FontWeight.Bold),
-    headlineMedium = baseline.headlineMedium.forTv(FontWeight.Bold),
-    headlineSmall = baseline.headlineSmall.forTv(FontWeight.Bold),
-    titleLarge = baseline.titleLarge.forTv(FontWeight.SemiBold),
-    titleMedium = baseline.titleMedium.forTv(FontWeight.SemiBold),
-    titleSmall = baseline.titleSmall.forTv(FontWeight.SemiBold),
-    bodyLarge = baseline.bodyLarge.forTv(FontWeight.Normal),
-    bodyMedium = baseline.bodyMedium.forTv(FontWeight.Normal),
-    bodySmall = baseline.bodySmall.forTv(FontWeight.Normal),
-    labelLarge = baseline.labelLarge.forTv(FontWeight.SemiBold),
-    labelMedium = baseline.labelMedium.forTv(FontWeight.Medium),
-    labelSmall = baseline.labelSmall.forTv(FontWeight.Normal),
+    displayLarge = dmStyle(57, 64, FontWeight.Bold),
+    displayMedium = dmStyle(45, 52, FontWeight.Bold),
+    displaySmall = dmStyle(36, 44, FontWeight.Bold),
+    headlineLarge = dmStyle(36, 44, FontWeight.Bold),
+    headlineMedium = dmStyle(30, 38, FontWeight.Bold),
+    headlineSmall = dmStyle(26, 34, FontWeight.Bold),
+    titleLarge = dmStyle(24, 30, FontWeight.SemiBold),
+    titleMedium = dmStyle(20, 26, FontWeight.SemiBold),
+    titleSmall = dmStyle(18, 24, FontWeight.SemiBold),
+    bodyLarge = dmStyle(18, 24, FontWeight.Normal),
+    bodyMedium = dmStyle(16, 22, FontWeight.Normal),
+    bodySmall = dmStyle(15, 20, FontWeight.Normal),
+    labelLarge = dmStyle(16, 22, FontWeight.SemiBold),
+    labelMedium = dmStyle(15, 20, FontWeight.Medium),
+    labelSmall = dmStyle(14, 18, FontWeight.Normal),
 )
 
 /** Estilo monospace del tema para direcciones IP y PIN. */
@@ -62,9 +62,3 @@ val Typography.monoTitleMedium: TextStyle
 /** Estilo monospace del tema para notas y diagnósticos. */
 val Typography.monoLabelSmall: TextStyle
     get() = labelSmall.copy(fontFamily = JetBrainsMono)
-
-/** Escala un estilo de la tipografía del tema según el tamaño de la pantalla. */
-fun TextStyle.scaled(scale: Float): TextStyle = copy(
-    fontSize = (fontSize.value * scale).sp,
-    lineHeight = (lineHeight.value * scale).sp,
-)
