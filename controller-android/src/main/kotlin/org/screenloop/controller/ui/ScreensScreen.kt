@@ -27,13 +27,14 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -107,26 +108,24 @@ fun ScreensScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(
+                ButtonGroup(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    overflowIndicator = { menuState ->
+                        ButtonGroupDefaults.OverflowIndicator(menuState)
+                    },
                 ) {
-                    OutlinedButton(
+                    clickableItem(
                         onClick = onScanQrClick,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Escanear QR")
-                    }
-                    OutlinedButton(
+                        label = "Escanear QR",
+                        icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
+                        weight = 1f,
+                    )
+                    clickableItem(
                         onClick = { showManualDialog = true },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("IP manual")
-                    }
+                        label = "IP manual",
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        weight = 1f,
+                    )
                 }
             }
 
@@ -207,7 +206,7 @@ fun ScreensScreen(
             }
 
             if (isScanning) {
-                item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+                item { LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth()) }
             }
 
             if (discoveredTvs.isEmpty()) {
@@ -391,7 +390,7 @@ private fun PairingPinDialog(
                     )
                 }
                 if (isLoading) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
         },

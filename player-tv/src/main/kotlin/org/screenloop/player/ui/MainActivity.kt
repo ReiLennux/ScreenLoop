@@ -22,10 +22,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +50,7 @@ import kotlinx.coroutines.delay
 import org.screenloop.player.R
 import org.screenloop.player.ScreenLoopApp
 import org.screenloop.player.service.SignageService
+import org.screenloop.player.ui.theme.PlayerTheme
 import org.screenloop.shared.ScreenLoopProtocol
 
 /**
@@ -76,7 +75,7 @@ class MainActivity : ComponentActivity() {
         app.configStore.getOrRefreshActivePin()
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            PlayerTheme {
                 val deviceName by app.configStore.deviceName.collectAsState()
                 val pinState by app.configStore.pinState.collectAsState()
                 val pairingMode by app.configStore.pairingMode.collectAsState()

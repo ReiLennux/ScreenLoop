@@ -31,17 +31,21 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShapeDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -206,7 +210,7 @@ private fun LazyListScope.addControlItems(
     onPlayerAction: (String) -> Unit,
 ) {
     if (state.isLoading) {
-        item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+        item { LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth()) }
     }
 
     if (state.error != null) {
@@ -243,7 +247,7 @@ private fun LazyListScope.addControlItems(
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (uploadState.isRunning) {
-                        LinearProgressIndicator(
+                        LinearWavyProgressIndicator(
                             progress = { uploadState.percent / 100f },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -362,34 +366,92 @@ private fun DeviceControlCard(
                 )
             }
 
-            Row(
+            ButtonGroup(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                overflowIndicator = { menuState ->
+                    ButtonGroupDefaults.OverflowIndicator(menuState)
+                },
             ) {
-                OutlinedButton(
-                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PLAY) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
-                }
-                OutlinedButton(
-                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PAUSE) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.Pause, contentDescription = "Pausar")
-                }
-                OutlinedButton(
-                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_NEXT) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.SkipNext, contentDescription = "Siguiente")
-                }
-                OutlinedButton(
-                    onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Recargar")
-                }
+                customItem(
+                    buttonGroupContent = {
+                        OutlinedButton(
+                            onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PLAY) },
+                            modifier = Modifier.weight(1f),
+                            shape = ButtonGroupDefaults.connectedLeadingButtonShape,
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
+                        }
+                    },
+                    menuContent = { menuState ->
+                        DropdownMenuItem(
+                            text = { Text("Reproducir") },
+                            onClick = {
+                                onPlayerAction(ScreenLoopProtocol.ACTION_PLAY)
+                                menuState.dismiss()
+                            },
+                        )
+                    },
+                )
+                customItem(
+                    buttonGroupContent = {
+                        OutlinedButton(
+                            onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_PAUSE) },
+                            modifier = Modifier.weight(1f),
+                            shape = ShapeDefaults.Small,
+                        ) {
+                            Icon(Icons.Default.Pause, contentDescription = "Pausar")
+                        }
+                    },
+                    menuContent = { menuState ->
+                        DropdownMenuItem(
+                            text = { Text("Pausar") },
+                            onClick = {
+                                onPlayerAction(ScreenLoopProtocol.ACTION_PAUSE)
+                                menuState.dismiss()
+                            },
+                        )
+                    },
+                )
+                customItem(
+                    buttonGroupContent = {
+                        OutlinedButton(
+                            onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_NEXT) },
+                            modifier = Modifier.weight(1f),
+                            shape = ShapeDefaults.Small,
+                        ) {
+                            Icon(Icons.Default.SkipNext, contentDescription = "Siguiente")
+                        }
+                    },
+                    menuContent = { menuState ->
+                        DropdownMenuItem(
+                            text = { Text("Siguiente") },
+                            onClick = {
+                                onPlayerAction(ScreenLoopProtocol.ACTION_NEXT)
+                                menuState.dismiss()
+                            },
+                        )
+                    },
+                )
+                customItem(
+                    buttonGroupContent = {
+                        OutlinedButton(
+                            onClick = { onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD) },
+                            modifier = Modifier.weight(1f),
+                            shape = ButtonGroupDefaults.connectedTrailingButtonShape,
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Recargar")
+                        }
+                    },
+                    menuContent = { menuState ->
+                        DropdownMenuItem(
+                            text = { Text("Recargar") },
+                            onClick = {
+                                onPlayerAction(ScreenLoopProtocol.ACTION_RELOAD)
+                                menuState.dismiss()
+                            },
+                        )
+                    },
+                )
             }
         }
     }

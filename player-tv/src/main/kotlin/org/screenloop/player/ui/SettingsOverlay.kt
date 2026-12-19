@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -429,12 +430,11 @@ private fun TvActionButton(
             onClick = onClick,
             modifier = modifier
                 .onFocusChanged { focused = it.isFocused }
-                .border(2.dp, borderColor, RoundedCornerShape(8.dp)),
+                .border(2.dp, borderColor, CircleShape),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (focused) Color(0xFF0284C7) else Color(0xFF0EA5E9),
                 contentColor = Color.White,
             ),
-            shape = RoundedCornerShape(8.dp),
         ) {
             Text(label, fontWeight = FontWeight.SemiBold)
         }
@@ -443,13 +443,12 @@ private fun TvActionButton(
             onClick = onClick,
             modifier = modifier
                 .onFocusChanged { focused = it.isFocused }
-                .border(2.dp, borderColor, RoundedCornerShape(8.dp)),
+                .border(2.dp, borderColor, CircleShape),
             border = BorderStroke(1.dp, if (focused) Color(0xFFFACC15) else Color(0xFF475569)),
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = if (focused) Color(0xFF334155) else Color.Transparent,
                 contentColor = Color.White,
             ),
-            shape = RoundedCornerShape(8.dp),
         ) {
             Text(label)
         }

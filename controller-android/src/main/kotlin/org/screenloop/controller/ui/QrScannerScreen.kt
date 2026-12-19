@@ -38,9 +38,10 @@ import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -150,6 +151,7 @@ fun QrScannerScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ScannerContent(
     onBack: () -> Unit,
@@ -285,10 +287,9 @@ private fun ScannerContent(
                             textColor = MaterialTheme.colorScheme.error,
                         )
                     ScanStatus.Connecting -> {
-                        CircularProgressIndicator(
+                        LoadingIndicator(
                             modifier = Modifier.size(28.dp),
                             color = Color.White,
-                            strokeWidth = 3.dp,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         ScannerHint("Conectando…")
