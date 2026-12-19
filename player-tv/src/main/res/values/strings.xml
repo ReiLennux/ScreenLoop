@@ -29,6 +29,8 @@
     <string name="cd_qr_connection">QR de conexión</string>
     <string name="settings_no_wifi">Sin WiFi/LAN</string>
     <string name="settings_local_address">Dirección local</string>
+    <string name="settings_tab_connection">Conexión</string>
+    <string name="settings_tab_display">Pantalla</string>
     <string name="settings_pairing_pin">PIN de emparejamiento</string>
     <string name="settings_pin_expires">Caduca en %1$02d:%2$02d</string>
     <string name="settings_attempts_left">Intentos restantes: %1$d</string>
