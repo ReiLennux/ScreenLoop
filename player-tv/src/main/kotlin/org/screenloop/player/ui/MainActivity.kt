@@ -1,12 +1,15 @@
 package org.screenloop.player.ui
 
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -22,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
@@ -33,15 +37,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,13 +63,18 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.screenloop.player.R
 import org.screenloop.player.data.AmbientColorRepository
 import org.screenloop.player.data.AppLogger
 import org.screenloop.player.data.DeviceConfigStore
 import org.screenloop.player.data.MediaStorageManager
 import org.screenloop.player.data.PlaylistRepository
+import org.screenloop.player.data.SideImageFit
+import org.screenloop.player.data.SideImageSlot
 import org.screenloop.player.data.VideoDisplayMode
 import org.screenloop.player.playback.PlayerController
 import org.screenloop.player.service.SignageService
@@ -127,10 +140,33 @@ class MainActivity : ComponentActivity() {
                 val logs by logger.recentLogs.collectAsState()
                 val displayMode by configStore.displayMode.collectAsState()
                 val ambientTracks by ambientColorRepository.tracks.collectAsState()
+                val sideImages by configStore.sideImages.collectAsState()
+                val sideImageScale by configStore.sideImageScale.collectAsState()
+                val sideImageFit by configStore.sideImageFit.collectAsState()
                 val ipAddress = remember(showSettings, playlist.version) {
                     QrCodeGenerator.getLocalIpv4Address()
                 }
                 val hasActiveVideos = playlist.items.any { it.enabled }
+
+                val coroutineScope = rememberCoroutineScope()
+                var pendingSideSlot by remember { mutableStateOf<SideImageSlot?>(null) }
+                val sideImageLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument(),
+                ) { uri ->
+                    val slot = pendingSideSlot
+                    pendingSideSlot = null
+                    if (uri != null && slot != null) {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            runCatching {
+                                contentResolver.openInputStream(uri)?.use { input ->
+                                    configStore.saveSideImage(slot, input)
+                                }
+                            }.onFailure {
+                                logger.error("Settings", "No se pudo importar la imagen lateral", it)
+                            }
+                        }
+                    }
+                }
 
                 BoxWithConstraints(
                     modifier = Modifier
@@ -166,6 +202,18 @@ class MainActivity : ComponentActivity() {
                     val showAmbient = displayMode == VideoDisplayMode.AMBIENT &&
                         frameColors != null &&
                         !videoFillsScreen
+                    val leftSidePath = sideImages[SideImageSlot.LEFT]
+                    val rightSidePath = sideImages[SideImageSlot.RIGHT]
+                    val leftSideBitmap by produceState<ImageBitmap?>(null, leftSidePath) {
+                        value = leftSidePath?.let { path ->
+                            withContext(Dispatchers.IO) { decodeSideImage(path) }
+                        }
+                    }
+                    val rightSideBitmap by produceState<ImageBitmap?>(null, rightSidePath) {
+                        value = rightSidePath?.let { path ->
+                            withContext(Dispatchers.IO) { decodeSideImage(path) }
+                        }
+                    }
                     val backgroundBrush = if (showAmbient) {
                         Brush.horizontalGradient(
                             listOf(ambientLeft, lerp(ambientLeft, ambientRight, 0.5f), ambientRight),
@@ -179,6 +227,37 @@ class MainActivity : ComponentActivity() {
                             .fillMaxSize()
                             .background(backgroundBrush),
                     ) {
+                        if (displayMode == VideoDisplayMode.AMBIENT) {
+                            val imageScale = if (sideImageFit == SideImageFit.CROP) {
+                                ContentScale.Crop
+                            } else {
+                                ContentScale.Fit
+                            }
+                            leftSideBitmap?.let { bitmap ->
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = "Imagen lateral izquierda",
+                                    contentScale = imageScale,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .padding(start = 12.dp)
+                                        .width(screenWidth * 0.22f * sideImageScale)
+                                        .height(screenHeight * 0.7f * sideImageScale),
+                                )
+                            }
+                            rightSideBitmap?.let { bitmap ->
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = "Imagen lateral derecha",
+                                    contentScale = imageScale,
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .padding(end = 12.dp)
+                                        .width(screenWidth * 0.22f * sideImageScale)
+                                        .height(screenHeight * 0.7f * sideImageScale),
+                                )
+                            }
+                        }
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
@@ -258,7 +337,17 @@ class MainActivity : ComponentActivity() {
                                 logs = logs,
                                 pairingMode = pairingMode,
                                 displayMode = displayMode,
+                                sideImages = sideImages,
+                                sideImageScale = sideImageScale,
+                                sideImageFit = sideImageFit,
                                 onSelectDisplayMode = { configStore.setDisplayMode(it) },
+                                onPickSideImage = { slot ->
+                                    pendingSideSlot = slot
+                                    sideImageLauncher.launch(arrayOf("image/*"))
+                                },
+                                onClearSideImage = { configStore.clearSideImage(it) },
+                                onChangeSideImageScale = { configStore.setSideImageScale(it) },
+                                onSelectSideImageFit = { configStore.setSideImageFit(it) },
                                 onTogglePairingMode = { configStore.setPairingMode(it) },
                                 onSaveDeviceName = { configStore.setDeviceName(it) },
                                 onRegeneratePin = { configStore.regeneratePin() },
@@ -332,6 +421,17 @@ class MainActivity : ComponentActivity() {
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
+}
+
+private fun decodeSideImage(path: String): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+    while (maxDim / sample > 1024) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeFile(path, options)?.asImageBitmap()
 }
 
 @Composable

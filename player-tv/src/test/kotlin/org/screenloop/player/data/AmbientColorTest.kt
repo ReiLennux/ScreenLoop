@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
 import java.io.File
 
 class AmbientColorTest {
@@ -91,5 +92,34 @@ class AmbientColorTest {
             VideoDisplayMode.AMBIENT,
             DeviceConfigStore(dir, clock = { 1_000_000L }).displayMode.value,
         )
+    }
+
+    @Test
+    fun `side images persist, adjust scale and fit, and clear cleanly`() {
+        val dir = tempFolder.newFolder("cfg-side")
+        val store = DeviceConfigStore(dir, clock = { 1_000_000L })
+        assertTrue(store.sideImages.value.isEmpty())
+
+        store.saveSideImage(SideImageSlot.LEFT, ByteArrayInputStream(byteArrayOf(1, 2, 3)))
+        store.saveSideImage(SideImageSlot.RIGHT, ByteArrayInputStream(byteArrayOf(4, 5, 6)))
+        val leftPath = store.sideImages.value[SideImageSlot.LEFT]
+        assertTrue(leftPath != null && File(leftPath).exists())
+
+        store.setSideImageScale(5f)
+        assertTrue(kotlin.math.abs(store.sideImageScale.value - 1.6f) < 0.001f)
+        store.setSideImageScale(0.1f)
+        assertTrue(kotlin.math.abs(store.sideImageScale.value - 0.4f) < 0.001f)
+        store.setSideImageFit(SideImageFit.CROP)
+
+        val reloaded = DeviceConfigStore(dir, clock = { 1_000_000L })
+        assertTrue(kotlin.math.abs(reloaded.sideImageScale.value - 0.4f) < 0.001f)
+        assertEquals(SideImageFit.CROP, reloaded.sideImageFit.value)
+        assertTrue(reloaded.sideImages.value.containsKey(SideImageSlot.LEFT))
+        assertTrue(reloaded.sideImages.value.containsKey(SideImageSlot.RIGHT))
+
+        reloaded.clearSideImage(SideImageSlot.LEFT)
+        assertFalse(reloaded.sideImages.value.containsKey(SideImageSlot.LEFT))
+        assertFalse(File(leftPath!!).exists())
+        assertTrue(reloaded.sideImages.value.containsKey(SideImageSlot.RIGHT))
     }
 }
