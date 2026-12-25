@@ -21,6 +21,13 @@ object ScreenLoopProtocol {
     /** Default chunk size (4 MiB) for resumable video uploads. */
     const val CHUNK_SIZE_BYTES = 4 * 1024 * 1024
 
+    /** Identificadores de las ranuras de imágenes laterales del modo ambiente. */
+    const val SIDE_IMAGE_SLOT_LEFT = "left"
+    const val SIDE_IMAGE_SLOT_RIGHT = "right"
+
+    /** Tamaño máximo aceptado para una imagen lateral. */
+    const val MAX_SIDE_IMAGE_BYTES = 10L * 1024 * 1024
+
     /** Pairing PIN length and validity duration. */
     const val PIN_LENGTH = 6
     const val PIN_TTL_MS = 5 * 60 * 1000L

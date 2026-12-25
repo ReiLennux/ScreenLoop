@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                 val uploadState by viewModel.uploadState.collectAsState()
 
                 var pendingUploadUri by remember { mutableStateOf<Uri?>(null) }
+                var pendingSideImageSlot by remember { mutableStateOf<String?>(null) }
                 var showQrScanner by rememberSaveable { mutableStateOf(false) }
 
                 val videoPickerLauncher = rememberLauncherForActivityResult(
@@ -62,6 +63,16 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         pendingUploadUri = uri
+                    }
+                }
+
+                val sideImagePickerLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument(),
+                ) { uri ->
+                    val slot = pendingSideImageSlot
+                    pendingSideImageSlot = null
+                    if (uri != null && slot != null) {
+                        viewModel.uploadSideImage(uri, slot)
                     }
                 }
 
@@ -90,6 +101,11 @@ class MainActivity : ComponentActivity() {
                         onToggleItem = { viewModel.togglePlaylistItem(it) },
                         onMoveItem = { idx, delta -> viewModel.movePlaylistItem(idx, delta) },
                         onDeleteVideo = { viewModel.deleteVideo(it) },
+                        onPickSideImage = { slot ->
+                            pendingSideImageSlot = slot
+                            sideImagePickerLauncher.launch(arrayOf("image/*"))
+                        },
+                        onDeleteSideImage = { viewModel.deleteSideImage(it) },
                     )
                 } else {
                     ScreensScreen(

@@ -18,6 +18,7 @@ import org.screenloop.shared.PlaylistDocument
 import org.screenloop.shared.PlaylistItem
 import org.screenloop.shared.ScreenLoopJson
 import org.screenloop.shared.ScreenLoopProtocol
+import org.screenloop.shared.SideImagesResponse
 import org.screenloop.shared.UpdatePlaylistRequest
 import org.screenloop.shared.UploadStatusResponse
 import org.screenloop.shared.VideoListResponse
@@ -92,6 +93,27 @@ class TvApiClient(
                 .toRequestBody(jsonMediaType)
             val request = authorizedBuilder(screen, "/api/playlist").put(body).build()
             executeJson(request, PlaylistDocument.serializer())
+        }
+
+    suspend fun getSideImages(screen: SavedScreen): SideImagesResponse = withContext(Dispatchers.IO) {
+        val request = authorizedBuilder(screen, "/api/side-images").get().build()
+        executeJson(request, SideImagesResponse.serializer())
+    }
+
+    suspend fun uploadSideImage(
+        screen: SavedScreen,
+        slot: String,
+        bytes: ByteArray,
+    ): SideImagesResponse = withContext(Dispatchers.IO) {
+        val body = bytes.toRequestBody(binaryMediaType)
+        val request = authorizedBuilder(screen, "/api/side-images/$slot").put(body).build()
+        executeJson(request, SideImagesResponse.serializer())
+    }
+
+    suspend fun deleteSideImage(screen: SavedScreen, slot: String): SideImagesResponse =
+        withContext(Dispatchers.IO) {
+            val request = authorizedBuilder(screen, "/api/side-images/$slot").delete().build()
+            executeJson(request, SideImagesResponse.serializer())
         }
 
     suspend fun getPlayerStatus(screen: SavedScreen): PlayerStatusResponse = withContext(Dispatchers.IO) {

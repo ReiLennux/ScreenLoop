@@ -103,7 +103,6 @@ fun SettingsOverlay(
     sideImageScale: Float,
     sideImageFit: SideImageFit,
     onSelectDisplayMode: (VideoDisplayMode) -> Unit,
-    onPickSideImage: (SideImageSlot) -> Unit,
     onClearSideImage: (SideImageSlot) -> Unit,
     onChangeSideImageScale: (Float) -> Unit,
     onSelectSideImageFit: (SideImageFit) -> Unit,
@@ -130,7 +129,6 @@ fun SettingsOverlay(
         sideImageScale = sideImageScale,
         sideImageFit = sideImageFit,
         onSelectDisplayMode = onSelectDisplayMode,
-        onPickSideImage = onPickSideImage,
         onClearSideImage = onClearSideImage,
         onChangeSideImageScale = onChangeSideImageScale,
         onSelectSideImageFit = onSelectSideImageFit,
@@ -161,7 +159,6 @@ private fun SettingsOverlayContent(
     sideImageScale: Float,
     sideImageFit: SideImageFit,
     onSelectDisplayMode: (VideoDisplayMode) -> Unit,
-    onPickSideImage: (SideImageSlot) -> Unit,
     onClearSideImage: (SideImageSlot) -> Unit,
     onChangeSideImageScale: (Float) -> Unit,
     onSelectSideImageFit: (SideImageFit) -> Unit,
@@ -242,7 +239,6 @@ private fun SettingsOverlayContent(
                         sideImageScale = sideImageScale,
                         sideImageFit = sideImageFit,
                         onSelectDisplayMode = onSelectDisplayMode,
-                        onPickSideImage = onPickSideImage,
                         onClearSideImage = onClearSideImage,
                         onChangeSideImageScale = onChangeSideImageScale,
                         onSelectSideImageFit = onSelectSideImageFit,
@@ -616,7 +612,6 @@ private fun DisplaySection(
     sideImageScale: Float,
     sideImageFit: SideImageFit,
     onSelectDisplayMode: (VideoDisplayMode) -> Unit,
-    onPickSideImage: (SideImageSlot) -> Unit,
     onClearSideImage: (SideImageSlot) -> Unit,
     onChangeSideImageScale: (Float) -> Unit,
     onSelectSideImageFit: (SideImageFit) -> Unit,
@@ -645,56 +640,51 @@ private fun DisplaySection(
         ) {
             val leftPath = sideImages[SideImageSlot.LEFT]
             val rightPath = sideImages[SideImageSlot.RIGHT]
+            val leftAction: (@Composable () -> Unit)? = if (leftPath != null) {
+                {
+                    TvActionButton(
+                        label = stringResource(R.string.action_remove_left),
+                        variant = TvButtonVariant.Danger,
+                        size = TvButtonSize.Compact,
+                        onClick = { onClearSideImage(SideImageSlot.LEFT) },
+                    )
+                }
+            } else {
+                null
+            }
+            val rightAction: (@Composable () -> Unit)? = if (rightPath != null) {
+                {
+                    TvActionButton(
+                        label = stringResource(R.string.action_remove_right),
+                        variant = TvButtonVariant.Danger,
+                        size = TvButtonSize.Compact,
+                        onClick = { onClearSideImage(SideImageSlot.RIGHT) },
+                    )
+                }
+            } else {
+                null
+            }
+            Text(
+                text = stringResource(R.string.settings_side_image_phone_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
             TvSettingRow(
                 title = stringResource(R.string.side_left),
-                supportingText = leftPath?.substringAfterLast('/')?.takeIf { it.isNotEmpty() },
-                action = {
-                    TvActionFlow {
-                        TvActionButton(
-                            label = stringResource(
-                                if (leftPath != null) R.string.action_change_left
-                                else R.string.action_choose_left,
-                            ),
-                            variant = TvButtonVariant.Outlined,
-                            size = TvButtonSize.Compact,
-                            onClick = { onPickSideImage(SideImageSlot.LEFT) },
-                        )
-                        if (leftPath != null) {
-                            TvActionButton(
-                                label = stringResource(R.string.action_remove_left),
-                                variant = TvButtonVariant.Danger,
-                                size = TvButtonSize.Compact,
-                                onClick = { onClearSideImage(SideImageSlot.LEFT) },
-                            )
-                        }
-                    }
-                },
+                supportingText = stringResource(
+                    if (leftPath != null) R.string.settings_side_image_configured
+                    else R.string.settings_side_image_empty,
+                ),
+                action = leftAction,
             )
             HorizontalDivider(color = colors.outlineVariant)
             TvSettingRow(
                 title = stringResource(R.string.side_right),
-                supportingText = rightPath?.substringAfterLast('/')?.takeIf { it.isNotEmpty() },
-                action = {
-                    TvActionFlow {
-                        TvActionButton(
-                            label = stringResource(
-                                if (rightPath != null) R.string.action_change_right
-                                else R.string.action_choose_right,
-                            ),
-                            variant = TvButtonVariant.Outlined,
-                            size = TvButtonSize.Compact,
-                            onClick = { onPickSideImage(SideImageSlot.RIGHT) },
-                        )
-                        if (rightPath != null) {
-                            TvActionButton(
-                                label = stringResource(R.string.action_remove_right),
-                                variant = TvButtonVariant.Danger,
-                                size = TvButtonSize.Compact,
-                                onClick = { onClearSideImage(SideImageSlot.RIGHT) },
-                            )
-                        }
-                    }
-                },
+                supportingText = stringResource(
+                    if (rightPath != null) R.string.settings_side_image_configured
+                    else R.string.settings_side_image_empty,
+                ),
+                action = rightAction,
             )
             HorizontalDivider(color = colors.outlineVariant)
             TvSettingRow(
@@ -922,7 +912,6 @@ private fun SettingsPreviewContent(
             sideImageScale = 1f,
             sideImageFit = SideImageFit.FIT,
             onSelectDisplayMode = {},
-            onPickSideImage = {},
             onClearSideImage = {},
             onChangeSideImageScale = {},
             onSelectSideImageFit = {},

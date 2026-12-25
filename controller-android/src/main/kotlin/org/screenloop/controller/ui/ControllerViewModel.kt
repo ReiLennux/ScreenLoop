@@ -10,6 +10,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.screenloop.controller.R
 import org.screenloop.controller.data.DiscoveredTv
 import org.screenloop.controller.data.NsdDiscoveryManager
@@ -32,6 +34,8 @@ import org.screenloop.shared.PlayerStatusResponse
 import org.screenloop.shared.PlaylistItem
 import org.screenloop.shared.Response
 import org.screenloop.shared.ScreenLoopProtocol
+import org.screenloop.shared.SideImagesResponse
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 
@@ -54,6 +58,9 @@ data class ScreenDetailUiState(
     val playerStatus: PlayerStatusResponse? = null,
     val playlistItems: List<PlaylistItem> = emptyList(),
     val status: Response<Unit> = Response.Idle,
+    val sideImages: SideImagesResponse = SideImagesResponse(),
+    val sideImageBusySlot: String? = null,
+    val sideImageError: String? = null,
 )
 
 /**
@@ -300,6 +307,7 @@ class ControllerViewModel @Inject constructor(
                 val info = apiClient.getInfo(current.screen.host, current.screen.port)
                 val playlist = apiClient.getPlaylist(current.screen)
                 val status = apiClient.getPlayerStatus(current.screen)
+                val sideImages = runCatching { apiClient.getSideImages(current.screen) }.getOrNull()
                 val latest = _detailState.value ?: return@launch
                 if (latest.screen.deviceId != current.screen.deviceId) return@launch
                 val updatedScreen = latest.screen.copy(
@@ -317,6 +325,7 @@ class ControllerViewModel @Inject constructor(
                     },
                     playlistItems = playlist.items,
                     status = Response.Success(Unit),
+                    sideImages = sideImages ?: latest.sideImages,
                 )
             } catch (e: Exception) {
                 val latest = _detailState.value ?: return@launch
@@ -438,6 +447,74 @@ class ControllerViewModel @Inject constructor(
                     status = Response.Error(
                         e.message ?: context.getString(R.string.error_delete_video_failed),
                         e,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun uploadSideImage(uri: Uri, slot: String) {
+        val current = _detailState.value ?: return
+        if (current.sideImageBusySlot != null) return
+        val screen = current.screen
+        _detailState.value = current.copy(
+            sideImageBusySlot = slot,
+            sideImageError = null,
+        )
+        viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: throw IOException(context.getString(R.string.error_side_image_open))
+                }
+                val updated = apiClient.uploadSideImage(screen, slot, bytes)
+                val latest = _detailState.value ?: return@launch
+                if (latest.screen.deviceId != screen.deviceId) return@launch
+                _detailState.value = latest.copy(
+                    sideImages = updated,
+                    sideImageBusySlot = null,
+                    sideImageError = null,
+                )
+            } catch (e: Exception) {
+                val latest = _detailState.value ?: return@launch
+                if (latest.screen.deviceId != screen.deviceId) return@launch
+                _detailState.value = latest.copy(
+                    sideImageBusySlot = null,
+                    sideImageError = context.getString(
+                        R.string.error_side_image_update,
+                        e.message ?: context.getString(R.string.upload_error_network),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun deleteSideImage(slot: String) {
+        val current = _detailState.value ?: return
+        if (current.sideImageBusySlot != null) return
+        val screen = current.screen
+        _detailState.value = current.copy(
+            sideImageBusySlot = slot,
+            sideImageError = null,
+        )
+        viewModelScope.launch {
+            try {
+                val updated = apiClient.deleteSideImage(screen, slot)
+                val latest = _detailState.value ?: return@launch
+                if (latest.screen.deviceId != screen.deviceId) return@launch
+                _detailState.value = latest.copy(
+                    sideImages = updated,
+                    sideImageBusySlot = null,
+                    sideImageError = null,
+                )
+            } catch (e: Exception) {
+                val latest = _detailState.value ?: return@launch
+                if (latest.screen.deviceId != screen.deviceId) return@launch
+                _detailState.value = latest.copy(
+                    sideImageBusySlot = null,
+                    sideImageError = context.getString(
+                        R.string.error_side_image_update,
+                        e.message ?: context.getString(R.string.upload_error_network),
                     ),
                 )
             }

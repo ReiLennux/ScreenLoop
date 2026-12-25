@@ -135,8 +135,13 @@ class DeviceConfigStore(
         synchronized(lock) {
             val fileName = "side_image_${slot.index}"
             val target = File(configDir, fileName)
+            val tmp = File(configDir, "$fileName.tmp")
             input.use { source ->
-                target.outputStream().use { destination -> source.copyTo(destination) }
+                tmp.outputStream().use { destination -> source.copyTo(destination) }
+            }
+            if (!tmp.renameTo(target)) {
+                tmp.copyTo(target, overwrite = true)
+                tmp.delete()
             }
             config = when (slot) {
                 SideImageSlot.LEFT -> config.copy(sideImageLeft = fileName)

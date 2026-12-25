@@ -7,9 +7,7 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -49,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +74,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.screenloop.player.R
 import org.screenloop.player.data.AmbientColorRepository
@@ -162,27 +158,6 @@ class MainActivity : ComponentActivity() {
                     QrCodeGenerator.getLocalIpv4Address()
                 }
                 val hasActiveVideos = playlist.items.any { it.enabled }
-
-                val coroutineScope = rememberCoroutineScope()
-                val sideImageImportError = stringResource(R.string.error_side_image_import)
-                var pendingSideSlot by remember { mutableStateOf<SideImageSlot?>(null) }
-                val sideImageLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenDocument(),
-                ) { uri ->
-                    val slot = pendingSideSlot
-                    pendingSideSlot = null
-                    if (uri != null && slot != null) {
-                        coroutineScope.launch(Dispatchers.IO) {
-                            runCatching {
-                                contentResolver.openInputStream(uri)?.use { input ->
-                                    configStore.saveSideImage(slot, input)
-                                }
-                            }.onFailure {
-                                logger.error("Settings", sideImageImportError, it)
-                            }
-                        }
-                    }
-                }
 
                 BoxWithConstraints(
                     modifier = Modifier
@@ -365,10 +340,6 @@ class MainActivity : ComponentActivity() {
                                 sideImageScale = sideImageScale,
                                 sideImageFit = sideImageFit,
                                 onSelectDisplayMode = { configStore.setDisplayMode(it) },
-                                onPickSideImage = { slot ->
-                                    pendingSideSlot = slot
-                                    sideImageLauncher.launch(arrayOf("image/*"))
-                                },
                                 onClearSideImage = { configStore.clearSideImage(it) },
                                 onChangeSideImageScale = { configStore.setSideImageScale(it) },
                                 onSelectSideImageFit = { configStore.setSideImageFit(it) },

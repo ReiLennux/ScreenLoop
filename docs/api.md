@@ -67,6 +67,15 @@ Lee o reemplaza el orden y estado (`enabled`) de `playlist.json`:
 }
 ```
 
+### `GET /api/side-images`
+Devuelve el estado de las imágenes laterales del modo ambiente (`left` y `right` con `configured` y `sizeBytes`).
+
+### `PUT /api/side-images/{slot}`
+Sube una imagen lateral (`slot`: `left` o `right`) con cuerpo binario. Acepta imágenes válidas de hasta 10 MB y responde con el estado actualizado de ambas ranuras.
+
+### `DELETE /api/side-images/{slot}`
+Quita la imagen lateral de la ranura indicada y responde con el estado actualizado.
+
 ### `GET /api/player/status`
 Devuelve `isPlaying`, `currentItemId`, `currentTitle`, `positionMs`, `durationMs` y `lastError`.
 
