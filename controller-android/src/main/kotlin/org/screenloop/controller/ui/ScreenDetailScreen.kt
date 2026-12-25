@@ -37,6 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -79,6 +80,8 @@ fun ScreenDetailScreen(
     onToggleItem: (String) -> Unit,
     onMoveItem: (index: Int, delta: Int) -> Unit,
     onDeleteVideo: (String) -> Unit,
+    onPickSideImage: (String) -> Unit,
+    onDeleteSideImage: (String) -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<PlaylistItem?>(null) }
 
@@ -149,7 +152,13 @@ fun ScreenDetailScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        addControlItems(state, uploadState, onPlayerAction)
+                        addControlItems(
+                            state = state,
+                            uploadState = uploadState,
+                            onPlayerAction = onPlayerAction,
+                            onPickSideImage = onPickSideImage,
+                            onDeleteSideImage = onDeleteSideImage,
+                        )
                     }
                     LazyColumn(
                         modifier = Modifier
@@ -180,7 +189,13 @@ fun ScreenDetailScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    addControlItems(state, uploadState, onPlayerAction)
+                    addControlItems(
+                        state = state,
+                        uploadState = uploadState,
+                        onPlayerAction = onPlayerAction,
+                        onPickSideImage = onPickSideImage,
+                        onDeleteSideImage = onDeleteSideImage,
+                    )
                     addPlaylistItems(state, onToggleItem, onMoveItem) { pendingDelete = it }
                 }
             }
@@ -224,6 +239,8 @@ private fun LazyListScope.addControlItems(
     state: ScreenDetailUiState,
     uploadState: UploadProgressUi?,
     onPlayerAction: (String) -> Unit,
+    onPickSideImage: (String) -> Unit,
+    onDeleteSideImage: (String) -> Unit,
 ) {
     when (val status = state.status) {
         is Response.Loading -> item {
@@ -282,6 +299,112 @@ private fun LazyListScope.addControlItems(
 
     item {
         DeviceControlCard(state, onPlayerAction)
+    }
+
+    item {
+        SideImagesCard(
+            state = state,
+            onPickSideImage = onPickSideImage,
+            onDeleteSideImage = onDeleteSideImage,
+        )
+    }
+}
+
+@Composable
+private fun SideImagesCard(
+    state: ScreenDetailUiState,
+    onPickSideImage: (String) -> Unit,
+    onDeleteSideImage: (String) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.side_images_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = stringResource(R.string.side_images_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SideImageSlotRow(
+                title = stringResource(R.string.side_image_left),
+                configured = state.sideImages.left.configured,
+                busy = state.sideImageBusySlot == ScreenLoopProtocol.SIDE_IMAGE_SLOT_LEFT,
+                onPick = { onPickSideImage(ScreenLoopProtocol.SIDE_IMAGE_SLOT_LEFT) },
+                onDelete = { onDeleteSideImage(ScreenLoopProtocol.SIDE_IMAGE_SLOT_LEFT) },
+            )
+            SideImageSlotRow(
+                title = stringResource(R.string.side_image_right),
+                configured = state.sideImages.right.configured,
+                busy = state.sideImageBusySlot == ScreenLoopProtocol.SIDE_IMAGE_SLOT_RIGHT,
+                onPick = { onPickSideImage(ScreenLoopProtocol.SIDE_IMAGE_SLOT_RIGHT) },
+                onDelete = { onDeleteSideImage(ScreenLoopProtocol.SIDE_IMAGE_SLOT_RIGHT) },
+            )
+            state.sideImageError?.let { error ->
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SideImageSlotRow(
+    title: String,
+    configured: Boolean,
+    busy: Boolean,
+    onPick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                text = stringResource(
+                    if (configured) R.string.side_image_configured
+                    else R.string.side_image_empty,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (busy) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(24.dp),
+                strokeWidth = 2.dp,
+            )
+        } else {
+            IconButton(onClick = onPick) {
+                Icon(
+                    imageVector = Icons.Default.Upload,
+                    contentDescription = stringResource(R.string.cd_pick_side_image, title),
+                )
+            }
+            if (configured) {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.cd_delete_side_image, title),
+                    )
+                }
+            }
+        }
     }
 }
 

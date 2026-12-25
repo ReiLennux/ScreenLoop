@@ -1,6 +1,7 @@
 package org.screenloop.player.server
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -20,6 +21,13 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
 import org.screenloop.player.BuildConfig
 import org.screenloop.player.R
 import org.screenloop.player.data.AmbientColorExtractor
@@ -29,6 +37,7 @@ import org.screenloop.player.data.DeviceConfigStore
 import org.screenloop.player.data.MediaStorageManager
 import org.screenloop.player.data.PairAttemptResult
 import org.screenloop.player.data.PlaylistRepository
+import org.screenloop.player.data.SideImageSlot
 import org.screenloop.player.playback.PlayerController
 import org.screenloop.shared.ApiErrorResponse
 import org.screenloop.shared.DeviceInfoResponse
@@ -36,6 +45,8 @@ import org.screenloop.shared.PairRequest
 import org.screenloop.shared.PairResponse
 import org.screenloop.shared.ScreenLoopJson
 import org.screenloop.shared.ScreenLoopProtocol
+import org.screenloop.shared.SideImageState
+import org.screenloop.shared.SideImagesResponse
 import org.screenloop.shared.UpdatePlaylistRequest
 import org.screenloop.shared.VideoListResponse
 
@@ -279,6 +290,81 @@ class ScreenLoopServer(
                     call.respond(updated)
                 }
 
+                get("/api/side-images") {
+                    if (!call.requireAuthorized()) return@get
+                    call.respond(buildSideImagesResponse())
+                }
+
+                put("/api/side-images/{slot}") {
+                    if (!call.requireAuthorized()) return@put
+                    val slot = parseSideImageSlot(call.parameters["slot"].orEmpty())
+                    if (slot == null) {
+                        call.respond(
+                            HttpStatusCode.BadRequest,
+                            ApiErrorResponse(
+                                error = context.getString(R.string.server_invalid_slot),
+                                code = "INVALID_SLOT",
+                            ),
+                        )
+                        return@put
+                    }
+                    val contentLength = call.request.header(HttpHeaders.ContentLength)?.toLongOrNull()
+                    if (contentLength != null && contentLength > ScreenLoopProtocol.MAX_SIDE_IMAGE_BYTES) {
+                        call.respond(
+                            HttpStatusCode.PayloadTooLarge,
+                            ApiErrorResponse(
+                                error = context.getString(R.string.server_side_image_too_large),
+                                code = "SIDE_IMAGE_TOO_LARGE",
+                            ),
+                        )
+                        return@put
+                    }
+                    val bytes = readSideImageBytes(call.receiveChannel())
+                    if (bytes == null) {
+                        call.respond(
+                            HttpStatusCode.PayloadTooLarge,
+                            ApiErrorResponse(
+                                error = context.getString(R.string.server_side_image_too_large),
+                                code = "SIDE_IMAGE_TOO_LARGE",
+                            ),
+                        )
+                        return@put
+                    }
+                    if (bytes.isEmpty() || !isValidImage(bytes)) {
+                        call.respond(
+                            HttpStatusCode.BadRequest,
+                            ApiErrorResponse(
+                                error = context.getString(R.string.server_invalid_image),
+                                code = "INVALID_IMAGE",
+                            ),
+                        )
+                        return@put
+                    }
+                    withContext(Dispatchers.IO) {
+                        configStore.saveSideImage(slot, ByteArrayInputStream(bytes))
+                    }
+                    logger.info("Settings", "Side image $slot updated (${bytes.size} bytes)")
+                    call.respond(buildSideImagesResponse())
+                }
+
+                delete("/api/side-images/{slot}") {
+                    if (!call.requireAuthorized()) return@delete
+                    val slot = parseSideImageSlot(call.parameters["slot"].orEmpty())
+                    if (slot == null) {
+                        call.respond(
+                            HttpStatusCode.BadRequest,
+                            ApiErrorResponse(
+                                error = context.getString(R.string.server_invalid_slot),
+                                code = "INVALID_SLOT",
+                            ),
+                        )
+                        return@delete
+                    }
+                    configStore.clearSideImage(slot)
+                    logger.info("Settings", "Side image $slot cleared")
+                    call.respond(buildSideImagesResponse())
+                }
+
                 get("/api/player/status") {
                     if (!call.requireAuthorized()) return@get
                     call.respond(playerController.currentStatus())
@@ -342,5 +428,49 @@ class ScreenLoopServer(
             return false
         }
         return true
+    }
+
+    private fun parseSideImageSlot(raw: String): SideImageSlot? = when (raw) {
+        ScreenLoopProtocol.SIDE_IMAGE_SLOT_LEFT -> SideImageSlot.LEFT
+        ScreenLoopProtocol.SIDE_IMAGE_SLOT_RIGHT -> SideImageSlot.RIGHT
+        else -> null
+    }
+
+    private fun buildSideImagesResponse(): SideImagesResponse {
+        val paths = configStore.sideImages.value
+        fun state(slot: SideImageSlot): SideImageState {
+            val path = paths[slot] ?: return SideImageState()
+            val file = File(path)
+            return if (file.exists()) {
+                SideImageState(configured = true, sizeBytes = file.length())
+            } else {
+                SideImageState()
+            }
+        }
+        return SideImagesResponse(
+            left = state(SideImageSlot.LEFT),
+            right = state(SideImageSlot.RIGHT),
+        )
+    }
+
+    private suspend fun readSideImageBytes(channel: ByteReadChannel): ByteArray? {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (!channel.isClosedForRead) {
+            val read = channel.readAvailable(buffer, 0, buffer.size)
+            if (read < 0) break
+            if (read == 0) continue
+            if (output.size().toLong() + read > ScreenLoopProtocol.MAX_SIDE_IMAGE_BYTES) {
+                return null
+            }
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
+    }
+
+    private fun isValidImage(bytes: ByteArray): Boolean {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        return options.outWidth > 0 && options.outHeight > 0
     }
 }

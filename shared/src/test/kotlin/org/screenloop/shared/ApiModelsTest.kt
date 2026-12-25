@@ -78,4 +78,24 @@ class ApiModelsTest {
         )
         assertNull(ScreenLoopProtocol.decodeDiscoveryAnnouncement("no-json".toByteArray()))
     }
+
+    @Test
+    fun `side images response defaults and round-trips`() {
+        val empty = ScreenLoopJson.instance.decodeFromString(
+            SideImagesResponse.serializer(),
+            "{}",
+        )
+        assertEquals(false, empty.left.configured)
+        assertEquals(0L, empty.right.sizeBytes)
+
+        val original = SideImagesResponse(
+            left = SideImageState(configured = true, sizeBytes = 1234L),
+            right = SideImageState(),
+        )
+        val encoded = ScreenLoopJson.instance.encodeToString(SideImagesResponse.serializer(), original)
+        assertEquals(
+            original,
+            ScreenLoopJson.instance.decodeFromString(SideImagesResponse.serializer(), encoded),
+        )
+    }
 }

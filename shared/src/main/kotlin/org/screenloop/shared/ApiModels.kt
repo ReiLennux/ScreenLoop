@@ -93,6 +93,18 @@ data class PlayerStatusResponse(
 )
 
 @Serializable
+data class SideImageState(
+    val configured: Boolean = false,
+    val sizeBytes: Long = 0L,
+)
+
+@Serializable
+data class SideImagesResponse(
+    val left: SideImageState = SideImageState(),
+    val right: SideImageState = SideImageState(),
+)
+
+@Serializable
 data class ApiErrorResponse(
     val error: String,
     val code: String = "BAD_REQUEST",

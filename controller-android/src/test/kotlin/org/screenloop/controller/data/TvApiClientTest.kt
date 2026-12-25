@@ -11,6 +11,8 @@ import org.junit.Test
 import org.screenloop.shared.PairResponse
 import org.screenloop.shared.ScreenLoopJson
 import org.screenloop.shared.ScreenLoopProtocol
+import org.screenloop.shared.SideImageState
+import org.screenloop.shared.SideImagesResponse
 import org.screenloop.shared.UploadStatusResponse
 import org.screenloop.shared.VideoItem
 import java.io.ByteArrayInputStream
@@ -105,5 +107,51 @@ class TvApiClientTest {
         assertEquals(ScreenLoopProtocol.encodeHeaderValue(fileName), putReq.getHeader(ScreenLoopProtocol.HEADER_FILE_NAME))
         assertEquals(ScreenLoopProtocol.encodeHeaderValue(title), putReq.getHeader(ScreenLoopProtocol.HEADER_VIDEO_TITLE))
         assertEquals(768L, putReq.bodySize)
+    }
+
+    @Test
+    fun `side image upload sends bytes to slot and parses response`() = runBlocking {
+        val screen = SavedScreen("tv-1", "TV", server.hostName, server.port, "tok-xyz")
+        val expected = SideImagesResponse(
+            left = SideImageState(configured = true, sizeBytes = 3L),
+            right = SideImageState(),
+        )
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                ScreenLoopJson.instance.encodeToString(SideImagesResponse.serializer(), expected),
+            ),
+        )
+
+        val payload = byteArrayOf(1, 2, 3)
+        val result = client.uploadSideImage(
+            screen = screen,
+            slot = ScreenLoopProtocol.SIDE_IMAGE_SLOT_LEFT,
+            bytes = payload,
+        )
+
+        assertEquals(expected, result)
+        val putReq = server.takeRequest()
+        assertEquals("/api/side-images/${ScreenLoopProtocol.SIDE_IMAGE_SLOT_LEFT}", putReq.path)
+        assertEquals("PUT", putReq.method)
+        assertEquals("Bearer tok-xyz", putReq.getHeader("Authorization"))
+        assertEquals(3L, putReq.bodySize)
+    }
+
+    @Test
+    fun `side image delete clears slot`() = runBlocking {
+        val screen = SavedScreen("tv-1", "TV", server.hostName, server.port, "tok-xyz")
+        val expected = SideImagesResponse(right = SideImageState(configured = true, sizeBytes = 5L))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                ScreenLoopJson.instance.encodeToString(SideImagesResponse.serializer(), expected),
+            ),
+        )
+
+        val result = client.deleteSideImage(screen, ScreenLoopProtocol.SIDE_IMAGE_SLOT_LEFT)
+
+        assertEquals(expected, result)
+        val deleteReq = server.takeRequest()
+        assertEquals("/api/side-images/${ScreenLoopProtocol.SIDE_IMAGE_SLOT_LEFT}", deleteReq.path)
+        assertEquals("DELETE", deleteReq.method)
     }
 }

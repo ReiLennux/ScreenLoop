@@ -68,6 +68,16 @@
     <string name="dialog_upload_title">Enviar video a la TV</string>
     <string name="dialog_upload_message">Puedes poner un título para identificar este video en la playlist (opcional).</string>
     <string name="field_video_title">Título (ej. Promo verano)</string>
+    <string name="side_images_title">Imágenes laterales</string>
+    <string name="side_images_hint">Se muestran a los lados del video en el modo ambiente.</string>
+    <string name="side_image_left">Izquierda</string>
+    <string name="side_image_right">Derecha</string>
+    <string name="side_image_configured">Imagen configurada</string>
+    <string name="side_image_empty">Sin imagen</string>
+    <string name="cd_pick_side_image">Elegir imagen lateral %1$s</string>
+    <string name="cd_delete_side_image">Quitar imagen lateral %1$s</string>
+    <string name="error_side_image_open">No se pudo abrir la imagen seleccionada</string>
+    <string name="error_side_image_update">No se pudo actualizar la imagen lateral: %1$s</string>
 
     <!-- Escáner QR -->
     <string name="qr_hint">Apunta al código QR de la TV</string>
