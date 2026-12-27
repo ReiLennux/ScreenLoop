@@ -34,7 +34,7 @@ import org.screenloop.shared.ScreenLoopProtocol
 
 /**
  * Persistent Foreground Service hosting the embedded Ktor HTTP server and mDNS
- * announcement so Fire OS does not terminate remote management in the background.
+ * announcement so Android does not terminate remote management in the background.
  */
 @AndroidEntryPoint
 class SignageService : Service() {

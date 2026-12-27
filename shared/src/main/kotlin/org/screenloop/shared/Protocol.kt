@@ -4,13 +4,13 @@ import java.net.URI
 
 /**
  * Shared protocol constants and QR/address parsing helpers used by both
- * the Fire TV player server and the Android controller client.
+ * the Android TV player server and the Android controller client.
  */
 object ScreenLoopProtocol {
-    /** mDNS / NSD service type advertised by Fire TV players on the local network. */
+    /** mDNS / NSD service type advertised by Android TV players on the local network. */
     const val SERVICE_TYPE = "_screenloop._tcp."
 
-    /** Default HTTP server port on the Fire TV. */
+    /** Default HTTP server port on the TV. */
     const val DEFAULT_PORT = 8765
 
     /** UDP port used by the ScreenLoop LAN discovery fallback. */

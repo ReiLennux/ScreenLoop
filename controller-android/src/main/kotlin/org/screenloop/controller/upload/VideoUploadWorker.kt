@@ -28,7 +28,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 /**
- * WorkManager worker running in the foreground to stream selected videos to a Fire TV
+ * WorkManager worker running in the foreground to stream selected videos to an Android TV
  * in resumable 4 MiB chunks with SHA-256 verification.
  *
  * Hilt crea la instancia con el repositorio de pantallas y el cliente de la API

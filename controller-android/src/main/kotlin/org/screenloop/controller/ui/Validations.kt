@@ -62,7 +62,7 @@ class Validations @Inject constructor(
         }
 
     companion object {
-        /** Longitud del PIN que muestra la Fire TV durante el emparejamiento. */
+        /** Longitud del PIN que muestra la TV durante el emparejamiento. */
         const val PIN_LENGTH = 6
     }
 }

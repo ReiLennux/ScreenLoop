@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
  * `ambient.json` sin bloquear la respuesta HTTP de la subida.
  *
  * Se muestrea un fotograma por segundo sobre una miniatura reducida para no
- * cargar la CPU ni la memoria de la Fire TV.
+ * cargar la CPU ni la memoria de la TV.
  *
  * @param repository almacén de colores ambientales.
  * @param logger registrador de la aplicación.
