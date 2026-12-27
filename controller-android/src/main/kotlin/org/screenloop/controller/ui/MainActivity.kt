@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
                 var pendingUploadUri by remember { mutableStateOf<Uri?>(null) }
                 var pendingSideImageSlot by remember { mutableStateOf<String?>(null) }
                 var showQrScanner by rememberSaveable { mutableStateOf(false) }
+                var showAbout by rememberSaveable { mutableStateOf(false) }
 
                 val videoPickerLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument(),
@@ -89,6 +90,8 @@ class MainActivity : ComponentActivity() {
                             viewModel.openPairFromAddressInput(raw)
                         },
                     )
+                } else if (showAbout) {
+                    AboutScreen(onBack = { showAbout = false })
                 } else if (activeDetail != null) {
                     BackHandler { viewModel.closeDetail() }
                     ScreenDetailScreen(
@@ -120,6 +123,7 @@ class MainActivity : ComponentActivity() {
                         onScanQrClick = { showQrScanner = true },
                         onSelectScreen = { viewModel.selectScreen(it) },
                         onDeleteScreen = { viewModel.removeSavedScreen(it) },
+                        onAboutClick = { showAbout = true },
                     )
                 }
 

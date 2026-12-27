@@ -24,6 +24,7 @@
 
 - [`MainActivity.kt`](src/main/kotlin/org/screenloop/player/ui/MainActivity.kt): pantalla completa inmersiva con `FLAG_KEEP_SCREEN_ON`, `PlayerView` de Media3, pausa en `onPause`/`onStop`, liberación en `onDestroy` y pantalla de espera neutra con QR/PIN solo en modo emparejamiento.
 - [`SettingsOverlay.kt`](src/main/kotlin/org/screenloop/player/ui/SettingsOverlay.kt): ajustes navegables con control remoto para activar el modo emparejamiento, ver QR/PIN con contador de caducidad, renombrar la pantalla, cambiar el modo de video, configurar imágenes laterales, revocar dispositivos y revisar logs.
+- [`AboutSection.kt`](src/main/kotlin/org/screenloop/player/ui/AboutSection.kt): sección Acerca de con versión, autor, licencia, créditos y enlaces al repositorio.
 - [`PlayerController.kt`](src/main/kotlin/org/screenloop/player/playback/PlayerController.kt): controla `ExoPlayer` en `REPEAT_MODE_ALL` solo mientras la UI está en primer plano, salta archivos corruptos y ejecuta un watchdog anti-congelamiento.
 - [`ScreenLoopServer.kt`](src/main/kotlin/org/screenloop/player/server/ScreenLoopServer.kt): servidor HTTP embebido con Ktor CIO en el puerto `8765` con autenticación Bearer.
 - [`MediaStorageManager.kt`](src/main/kotlin/org/screenloop/player/data/MediaStorageManager.kt): almacenamiento de videos, escritura por fragmentos, espacio libre, SHA-256 y validación con `MediaMetadataRetriever`.

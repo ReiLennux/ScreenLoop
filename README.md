@@ -44,6 +44,7 @@ No requiere internet, cuentas, servidores externos ni servicios de terceros. Tod
 - Playlist ordenable, activación/desactivación de elementos, borrado y controles remotos `play`, `pause`, `next` y `reload`.
 - Interfaz Jetpack Compose en teléfono y TV, con navegación por D-pad en la pantalla grande y diseño adaptable en el móvil.
 - Modo diagnóstico en la TV con registros en pantalla y revocación de teléfonos vinculados.
+- Pantalla Acerca de con versión, autor, licencia, créditos y enlaces al repositorio en ambas apps.
 - Iconos adaptativos con soporte de iconos temáticos en Android 13+.
 - Distribución mediante GitHub Releases, compilación automática en Actions y firma opcional de releases.
 

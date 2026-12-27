@@ -96,4 +96,25 @@
     <string name="server_invalid_slot">Ranura de imagen lateral no válida</string>
     <string name="server_side_image_too_large">La imagen lateral supera el tamaño máximo de 10 MB</string>
     <string name="server_invalid_image">El archivo no es una imagen válida</string>
+
+    <!-- Acerca de y créditos -->
+    <string name="settings_section_about">Acerca de</string>
+    <string name="about_header_title">ScreenLoop TV</string>
+    <string name="about_logo_cd">Logotipo de ScreenLoop TV</string>
+    <string name="about_author">Hecha por @ReiLennux</string>
+    <string name="about_description">Reproductor de digital signage local para Android TV. Reproduce videos en bucle 24/7 y recibe contenido desde ScreenLoop Control por la red local.</string>
+    <string name="about_info_title">Información</string>
+    <string name="about_version">Versión</string>
+    <string name="about_author_label">Autor</string>
+    <string name="about_author_name">@ReiLennux</string>
+    <string name="about_license">Licencia</string>
+    <string name="about_license_value">AGPL-3.0</string>
+    <string name="about_source">Código fuente</string>
+    <string name="about_source_url">github.com/ReiLennux/ScreenLoop</string>
+    <string name="about_credits_title">Créditos</string>
+    <string name="about_credits_body">Kotlin · Jetpack Compose · Media3 · Ktor · Hilt · ZXing</string>
+    <string name="about_local_note">100% local. Sin nube, telemetría ni cuentas.</string>
+    <string name="action_view_source">Ver código en GitHub</string>
+    <string name="action_report_issue">Reportar un problema</string>
+    <string name="error_no_browser">No hay ninguna app para abrir el enlace</string>
 </resources>

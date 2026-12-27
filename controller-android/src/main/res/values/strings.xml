@@ -107,4 +107,26 @@
     <string name="upload_error_unexpected">Error inesperado: %1$s</string>
     <string name="upload_notification_title">Subiendo a TV: %1$s</string>
     <string name="upload_notification_progress">%1$d%%</string>
+
+    <!-- Acerca de y créditos -->
+    <string name="cd_about">Acerca de ScreenLoop</string>
+    <string name="about_title">Acerca de</string>
+    <string name="about_logo_cd">Logotipo de ScreenLoop Control</string>
+    <string name="about_author">Hecha por @ReiLennux</string>
+    <string name="about_description_title">Qué es ScreenLoop</string>
+    <string name="about_description">Control remoto local para pantallas ScreenLoop TV. Gestiona videos, playlist y modo ambiente desde tu teléfono sin nube ni cuentas.</string>
+    <string name="about_info_title">Información</string>
+    <string name="about_version">Versión</string>
+    <string name="about_author_label">Autor</string>
+    <string name="about_author_name">@ReiLennux</string>
+    <string name="about_license">Licencia</string>
+    <string name="about_license_value">AGPL-3.0</string>
+    <string name="about_source">Código fuente</string>
+    <string name="about_source_url">github.com/ReiLennux/ScreenLoop</string>
+    <string name="about_credits_title">Créditos</string>
+    <string name="about_credits_body">Kotlin · Jetpack Compose · Material 3 · OkHttp · WorkManager · Hilt · ZXing</string>
+    <string name="about_local_note">100% local. Sin nube, telemetría ni cuentas.</string>
+    <string name="action_view_source">Ver código en GitHub</string>
+    <string name="action_report_issue">Reportar un problema</string>
+    <string name="error_no_browser">No hay ninguna app para abrir el enlace</string>
 </resources>

@@ -29,6 +29,7 @@
 - [`VideoUploadWorker.kt`](src/main/kotlin/org/screenloop/controller/upload/VideoUploadWorker.kt): ejecuta las subidas en segundo plano con notificación de progreso mediante `WorkManager`.
 - [`ScreenRepository.kt`](src/main/kotlin/org/screenloop/controller/data/ScreenRepository.kt): guarda las pantallas y tokens cifrados con AES-GCM en `screens.json`.
 - [`QrScannerScreen.kt`](src/main/kotlin/org/screenloop/controller/ui/QrScannerScreen.kt): escáner QR con validación del formato de URL de ScreenLoop.
+- [`AboutScreen.kt`](src/main/kotlin/org/screenloop/controller/ui/AboutScreen.kt): pantalla Acerca de con versión, autor, licencia, créditos y enlaces a GitHub.
 
 ## Compilación e instalación
 
