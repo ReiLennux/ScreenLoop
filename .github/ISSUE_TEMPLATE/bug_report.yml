@@ -1,0 +1,85 @@
+name: Reportar un error
+description: Informa de un fallo en ScreenLoop TV o ScreenLoop Control.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Antes de abrir el reporte, revisa [docs/solucion-problemas-red.md](https://github.com/ReiLennux/ScreenLoop/blob/main/docs/solucion-problemas-red.md) y busca issues existentes.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Aplicación afectada
+      options:
+        - ScreenLoop TV (player-tv)
+        - ScreenLoop Control (controller-android)
+        - Ambas
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Dispositivo
+      placeholder: "Ej. Xiaomi TV Stick 4K, Pixel 8"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Versión de Android
+      placeholder: "Ej. Android TV 12, Android 15"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de ScreenLoop
+      placeholder: "Ej. 0.1.0 (release o debug)"
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Tipo de red
+      options:
+        - Ethernet
+        - WiFi misma banda
+        - WiFi distinta banda
+        - Router con repetidor o VLAN
+        - No estoy seguro
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Abrir...
+        2. Activar...
+        3. Ver error...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Resultado actual
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs o diagnóstico
+      description: Copia el Modo Diagnóstico de la TV o `adb logcat` filtrado por screenloop.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Contexto adicional
+      description: Capturas, videos o cualquier dato relevante.

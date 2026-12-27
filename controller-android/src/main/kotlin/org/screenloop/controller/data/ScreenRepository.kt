@@ -24,7 +24,7 @@ private data class SavedScreensDocument(
 )
 
 /**
- * Stores paired Fire TVs and their Bearer tokens locally on the controller phone.
+ * Stores paired Android TVs and their Bearer tokens locally on the controller phone.
  *
  * The JSON file is stored encrypted with AES-GCM so Bearer tokens are not kept
  * in plaintext on disk. Existing plaintext files are migrated on first load.

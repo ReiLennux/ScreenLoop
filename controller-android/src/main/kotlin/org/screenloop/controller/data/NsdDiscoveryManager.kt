@@ -37,7 +37,7 @@ data class DiscoveredTv(
 )
 
 /**
- * Discovers Fire TV players announcing `_screenloop._tcp.` on the local network
+ * Discovers Android TV players announcing `_screenloop._tcp.` on the local network
  * using Android NsdManager with serialized resolution requests.
  *
  * NsdManager does not allow starting a new discovery until the previous one has

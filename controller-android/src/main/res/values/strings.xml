@@ -37,25 +37,25 @@
 
     <!-- Lista de pantallas -->
     <string name="screens_my_title">Mis pantallas (%1$d)</string>
-    <string name="screens_empty">No tienes pantallas vinculadas todavía. Selecciona una Fire TV detectada abajo o escanea su QR.</string>
+    <string name="screens_empty">No tienes pantallas vinculadas todavía. Selecciona una TV detectada abajo o escanea su QR.</string>
     <string name="screens_network_title">Pantallas en la red (mDNS)</string>
     <string name="screens_searching">Buscando...</string>
     <string name="screens_no_discovered">No se han detectado TVs por mDNS aún. Si tu router bloquea mDNS, usa Escanear QR o IP manual.</string>
 
     <!-- Diálogos de conexión -->
     <string name="dialog_connect_ip_title">Conectar por IP</string>
-    <string name="dialog_connect_ip_message">Ingresa la IP o URL mostrada en la pantalla de la Fire TV (ej. 192.168.1.50:8765).</string>
+    <string name="dialog_connect_ip_message">Ingresa la IP o URL mostrada en la pantalla de la TV (ej. 192.168.1.50:8765).</string>
     <string name="field_ip_or_url">IP o URL</string>
     <string name="dialog_pair_title">Vincular con %1$s</string>
-    <string name="dialog_pair_message">Introduce el PIN de 6 dígitos que aparece en la Fire TV (%1$s:%2$d). Si no lo ves, activa el modo emparejamiento en Ajustes de la TV.</string>
+    <string name="dialog_pair_message">Introduce el PIN de 6 dígitos que aparece en la TV (%1$s:%2$d). Si no lo ves, activa el modo emparejamiento en Ajustes de la TV.</string>
     <string name="field_pin">PIN (6 dígitos)</string>
 
     <!-- Detalle de pantalla y playlist -->
     <string name="dialog_delete_title">Eliminar video</string>
-    <string name="dialog_delete_message">¿Borrar \'%1$s\' de la Fire TV?</string>
+    <string name="dialog_delete_message">¿Borrar \'%1$s\' de la TV?</string>
     <string name="upload_progress">Subiendo: %1$s (%2$d%%)</string>
     <string name="playlist_title">Playlist (%1$d)</string>
-    <string name="playlist_empty">La playlist está vacía. Pulsa \'Subir video\' para enviar un MP4 a la Fire TV.</string>
+    <string name="playlist_empty">La playlist está vacía. Pulsa \'Subir video\' para enviar un MP4 a la TV.</string>
     <string name="status_no_connection">Sin conexión</string>
     <string name="status_playing_title">Reproduciendo: %1$s</string>
     <string name="status_paused_title">Pausado: %1$s</string>
@@ -84,7 +84,7 @@
     <string name="qr_not_screenloop">Este código no es de una pantalla ScreenLoop</string>
     <string name="qr_connecting">Conectando…</string>
     <string name="permission_camera_title">Se necesita el permiso de cámara</string>
-    <string name="permission_camera_message">ScreenLoop usa la cámara para escanear el código QR que muestra tu Fire TV. Si lo denegaste, activa el permiso de cámara en los ajustes de la app para poder escanear.</string>
+    <string name="permission_camera_message">ScreenLoop usa la cámara para escanear el código QR que muestra tu TV. Si lo denegaste, activa el permiso de cámara en los ajustes de la app para poder escanear.</string>
 
     <!-- Errores y estado de subida -->
     <string name="error_pair_failed">No se pudo vincular con la TV</string>

@@ -7,7 +7,7 @@ import org.screenloop.player.ScreenLoopApp
 import org.screenloop.player.ui.MainActivity
 
 /**
- * Launches ScreenLoop TV automatically when the Fire TV boots or updates.
+ * Launches ScreenLoop TV automatically when the Android TV device boots or updates.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

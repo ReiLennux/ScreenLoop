@@ -93,7 +93,7 @@ import org.screenloop.player.ui.theme.monoTitleMedium
 import org.screenloop.shared.ScreenLoopProtocol
 
 /**
- * Fullscreen Fire TV kiosk player activity.
+ * Fullscreen Android TV kiosk player activity.
  * Keeps the screen awake 24/7, hides system bars, and opens SettingsOverlay
  * when Menu / OK / Enter is pressed on the remote.
  */

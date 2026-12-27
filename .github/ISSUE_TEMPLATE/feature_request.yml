@@ -1,0 +1,42 @@
+name: Proponer una mejora
+description: Sugiere una funcionalidad o un cambio de comportamiento para ScreenLoop.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema o necesidad
+      description: Qué problema intenta resolver la propuesta.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solución propuesta
+      description: Cómo imaginas el comportamiento o la interfaz.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas consideradas
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Módulo principal
+      options:
+        - ScreenLoop TV (player-tv)
+        - ScreenLoop Control (controller-android)
+        - Protocolo / shared
+        - Documentación / despliegue
+        - Otro
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Restricciones del proyecto
+      options:
+        - label: La propuesta puede funcionar 100% en red local, sin nube ni cuentas.
+        - label: La propuesta mantiene la compatibilidad con Android 7.0+.

@@ -33,7 +33,7 @@ class ApiException(
 ) : IOException(message)
 
 /**
- * OkHttp client communicating with a Fire TV ScreenLoopServer over LAN.
+ * OkHttp client communicating with an Android TV ScreenLoopServer over LAN.
  */
 class TvApiClient(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
