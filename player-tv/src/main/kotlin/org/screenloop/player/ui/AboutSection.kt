@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import org.screenloop.player.ui.components.TvSettingRow
 
 private const val REPOSITORY_URL = "https://github.com/ReiLennux/ScreenLoop"
 private const val ISSUES_URL = "$REPOSITORY_URL/issues"
+private const val PRIVACY_URL = "https://reilennux.github.io/ScreenLoop/privacidad.html"
 
 /**
  * Sección de ajustes con información de la app, autoría y créditos.
@@ -148,6 +150,13 @@ internal fun AboutSection() {
                 variant = TvButtonVariant.Outlined,
                 size = TvButtonSize.Compact,
                 onClick = { openLink(context, ISSUES_URL) },
+            )
+            TvActionButton(
+                label = stringResource(R.string.action_privacy_policy),
+                icon = Icons.Default.Lock,
+                variant = TvButtonVariant.Outlined,
+                size = TvButtonSize.Compact,
+                onClick = { openLink(context, PRIVACY_URL) },
             )
         }
     }

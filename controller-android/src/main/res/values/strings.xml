@@ -128,5 +128,6 @@
     <string name="about_local_note">100% local. Sin nube, telemetría ni cuentas.</string>
     <string name="action_view_source">Ver código en GitHub</string>
     <string name="action_report_issue">Reportar un problema</string>
+    <string name="action_privacy_policy">Política de privacidad</string>
     <string name="error_no_browser">No hay ninguna app para abrir el enlace</string>
 </resources>

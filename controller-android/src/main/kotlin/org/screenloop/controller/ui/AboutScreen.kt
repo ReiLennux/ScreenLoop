@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -58,6 +59,7 @@ import org.screenloop.controller.R
 
 private const val REPOSITORY_URL = "https://github.com/ReiLennux/ScreenLoop"
 private const val ISSUES_URL = "$REPOSITORY_URL/issues"
+private const val PRIVACY_URL = "https://reilennux.github.io/ScreenLoop/privacidad.html"
 
 /**
  * Pantalla de información, autoría y créditos de ScreenLoop Control.
@@ -216,6 +218,14 @@ fun AboutScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.action_report_issue))
+                    }
+                    OutlinedButton(
+                        onClick = { openLink(context, PRIVACY_URL) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Default.Lock, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.action_privacy_policy))
                     }
                 }
             }

@@ -18,7 +18,7 @@ Reproduce videos en bucle 24/7 en una TV y gestiona la pantalla desde tu teléfo
 ![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)
 [![Build](https://github.com/ReiLennux/ScreenLoop/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ReiLennux/ScreenLoop/actions/workflows/build.yml)
 
-[Descargas](https://github.com/ReiLennux/ScreenLoop/releases) · [Instalación](docs/instalacion-android-tv.md) · [Despliegue](docs/despliegue.md) · [API](docs/api.md) · [Arquitectura](docs/arquitectura.md)
+[Descargas](https://github.com/ReiLennux/ScreenLoop/releases) · [Instalación](docs/instalacion-android-tv.md) · [Despliegue](docs/despliegue.md) · [API](docs/api.md) · [Arquitectura](docs/arquitectura.md) · [Privacidad](https://reilennux.github.io/ScreenLoop/privacidad.html)
 
 </div>
 

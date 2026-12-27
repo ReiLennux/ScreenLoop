@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Política de privacidad de ScreenLoop TV y ScreenLoop Control.">
+  <title>Política de privacidad · ScreenLoop</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0a0c;
+      --surface: #141416;
+      --surface-high: #1c1c20;
+      --border: #26262b;
+      --text: #f5f5f7;
+      --muted: #a1a1aa;
+      --primary: #6c7bf0;
+      --secondary: #5ec4d6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 48px 20px 72px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 32px;
+    }
+    header img {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.7rem, 4vw, 2.3rem);
+      line-height: 1.15;
+    }
+    .updated {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin: 18px 0;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.18rem;
+      color: var(--text);
+    }
+    p, li { color: #d4d4d8; }
+    p:last-child, ul:last-child { margin-bottom: 0; }
+    ul { padding-left: 22px; }
+    li + li { margin-top: 6px; }
+    a { color: var(--secondary); }
+    code {
+      background: var(--surface-high);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 0.92em;
+    }
+    footer {
+      margin-top: 32px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="assets/logo-tv.svg" alt="Logotipo de ScreenLoop">
+    <div>
+      <h1>Política de privacidad de ScreenLoop</h1>
+      <p class="updated">Última actualización: 27 de diciembre de 2026</p>
+    </div>
+  </header>
+
+  <section>
+    <h2>1. Alcance</h2>
+    <p>Esta política se aplica a las aplicaciones <strong>ScreenLoop TV</strong> (<code>org.screenloop.player</code>) y <strong>ScreenLoop Control</strong> (<code>org.screenloop.controller</code>), publicadas por <strong>@ReiLennux</strong>.</p>
+    <p>ScreenLoop es una solución de cartelería digital que funciona en la red local. La TV reproduce contenido y expone un servidor HTTP local; el teléfono descubre la TV, la empareja y le envía videos, playlist e imágenes laterales.</p>
+  </section>
+
+  <section>
+    <h2>2. Datos que no se recopilan</h2>
+    <p>El desarrollador no recopila, almacena ni comparte datos personales. Las aplicaciones no incluyen cuentas, inicio de sesión, analítica, publicidad, rastreadores, telemetría ni SDK de terceros que envíen información a servidores externos.</p>
+    <p>ScreenLoop está diseñado para funcionar sin conexión a internet. La comunicación entre la TV y el teléfono ocurre directamente dentro de la red local del usuario.</p>
+  </section>
+
+  <section>
+    <h2>3. Información guardada en los dispositivos</h2>
+    <p>Los datos generados por el uso de la aplicación permanecen en los dispositivos del usuario:</p>
+    <ul>
+      <li><strong>ScreenLoop TV:</strong> videos subidos, playlist, imágenes laterales, nombre del dispositivo, configuración de reproducción, teléfonos vinculados, tokens de acceso, colores ambientales y registros de diagnóstico locales.</li>
+      <li><strong>ScreenLoop Control:</strong> pantallas guardadas, direcciones locales, nombres de pantalla y tokens de acceso cifrados.</li>
+      <li><strong>Cámara:</strong> se usa únicamente para leer el código QR de emparejamiento mostrado por la TV. Las imágenes de la cámara no se guardan ni se envían a ningún servidor.</li>
+      <li><strong>Selector de archivos:</strong> el usuario elige manualmente los videos e imágenes que quiera enviar a la TV. La app accede solo a los archivos seleccionados.</li>
+    </ul>
+    <p>Las configuraciones y tokens guardados localmente se protegen con cifrado AES-GCM. Los datos se eliminan al desinstalar la aplicación o borrar los datos de la app desde los ajustes de Android.</p>
+  </section>
+
+  <section>
+    <h2>4. Red local y seguridad</h2>
+    <p>La TV escucha en el puerto TCP <code>8765</code> y anuncia su presencia mediante mDNS (<code>_screenloop._tcp.</code>) y UDP en el puerto <code>8766</code>. El teléfono se conecta a la TV por la red local usando HTTP sin cifrado de transporte. Por ese motivo, la red local debe ser de confianza y no se debe exponer el puerto de la TV a internet ni mediante reenvío de puertos.</p>
+    <p>Los endpoints de gestión requieren un token Bearer que se obtiene tras introducir el PIN temporal mostrado en la TV. La comparación de tokens se realiza en tiempo constante y cada token se puede revocar desde los ajustes de la TV.</p>
+    <p>Los botones de código fuente, incidencias y esta política abren enlaces externos en el navegador del dispositivo. Esos sitios se rigen por sus propias políticas de privacidad.</p>
+  </section>
+
+  <section>
+    <h2>5. Permisos</h2>
+    <ul>
+      <li><strong>Internet y estado de red:</strong> conexión HTTP y descubrimiento dentro de la red local.</li>
+      <li><strong>Multicast:</strong> anuncio y descubrimiento del servicio mDNS/UDP en la LAN.</li>
+      <li><strong>Cámara (Control):</strong> lectura del código QR de emparejamiento.</li>
+      <li><strong>Notificaciones:</strong> aviso del servicio en primer plano y progreso de subidas.</li>
+      <li><strong>Servicio en primer plano:</strong> reproducción continua en la TV y subidas en segundo plano desde el teléfono.</li>
+      <li><strong>Inicio automático (TV):</strong> reanudar la reproducción y el servidor al encender el dispositivo.</li>
+      <li><strong>Wake lock (TV):</strong> mantener la pantalla encendida durante la reproducción.</li>
+      <li><strong>Vibración (Control):</strong> respuesta táctil en el escáner QR.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>6. Menores de edad</h2>
+    <p>ScreenLoop no está dirigido a menores de 13 años. Las aplicaciones no recopilan datos personales de ningún usuario, incluidos menores.</p>
+  </section>
+
+  <section>
+    <h2>7. Cambios en esta política</h2>
+    <p>Esta política puede actualizarse si cambian las funciones de la aplicación o los requisitos legales. La fecha de última actualización aparece al inicio de esta página. Los cambios relevantes se reflejarán en el repositorio y en las notas de la versión correspondiente.</p>
+  </section>
+
+  <section>
+    <h2>8. Contacto</h2>
+    <p>Para dudas sobre privacidad o seguridad puedes escribir a <a href="mailto:lennyrm343@outlook.com">lennyrm343@outlook.com</a> o abrir un reporte en <a href="https://github.com/ReiLennux/ScreenLoop/issues">github.com/ReiLennux/ScreenLoop/issues</a>. Las vulnerabilidades deben reportarse de forma privada según <a href="https://github.com/ReiLennux/ScreenLoop/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+  </section>
+
+  <footer>
+    <p>ScreenLoop se distribuye bajo la licencia AGPL-3.0. <a href="https://github.com/ReiLennux/ScreenLoop">Código fuente</a></p>
+  </footer>
+</main>
+</body>
+</html>
