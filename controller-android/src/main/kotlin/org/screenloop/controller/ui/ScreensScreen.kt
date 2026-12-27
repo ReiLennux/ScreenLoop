@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tv
@@ -67,6 +68,7 @@ fun ScreensScreen(
     onScanQrClick: () -> Unit,
     onSelectScreen: (SavedScreen) -> Unit,
     onDeleteScreen: (String) -> Unit,
+    onAboutClick: () -> Unit,
 ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -96,6 +98,12 @@ fun ScreensScreen(
                         Icon(
                             Icons.Default.Add,
                             contentDescription = stringResource(R.string.cd_manual_ip),
+                        )
+                    }
+                    IconButton(onClick = onAboutClick) {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = stringResource(R.string.cd_about),
                         )
                     }
                 },

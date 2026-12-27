@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Warning
@@ -78,6 +79,7 @@ private enum class SettingsSection {
     DISPLAY,
     CLIENTS,
     DIAGNOSTICS,
+    ABOUT,
 }
 
 /**
@@ -253,6 +255,7 @@ private fun SettingsOverlayContent(
                         lastError = playerStatus.lastError,
                         onClearLogs = onClearLogs,
                     )
+                    SettingsSection.ABOUT -> AboutSection()
                 }
             }
         }
@@ -384,6 +387,7 @@ private fun sectionLabel(section: SettingsSection): String = stringResource(
         SettingsSection.DISPLAY -> R.string.settings_section_display
         SettingsSection.CLIENTS -> R.string.settings_section_clients
         SettingsSection.DIAGNOSTICS -> R.string.settings_section_diagnostics
+        SettingsSection.ABOUT -> R.string.settings_section_about
     },
 )
 
@@ -392,6 +396,7 @@ private fun sectionIcon(section: SettingsSection): ImageVector = when (section) 
     SettingsSection.DISPLAY -> Icons.Default.Tv
     SettingsSection.CLIENTS -> Icons.Default.Link
     SettingsSection.DIAGNOSTICS -> Icons.Default.Warning
+    SettingsSection.ABOUT -> Icons.Default.Info
 }
 
 @Composable
