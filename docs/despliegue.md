@@ -117,6 +117,17 @@ La verificación comprueba que el archivo fue construido por el workflow de este
 
 Cada PR del mismo repositorio recibe una release temporal con tag `pr-<número>` y los APK de depuración. El comentario del PR se actualiza en cada commit con los enlaces directos. Al cerrar el PR, el job `cleanup-pr-preview` elimina la release y el tag. Las releases `pr-*` son siempre pre-releases y no deben usarse en producción.
 
+## Política de privacidad y GitHub Pages
+
+La política de privacidad está en `docs/privacidad.html` y el portal público en `docs/index.html`. El workflow `.github/workflows/pages.yml` publica la carpeta `docs` en GitHub Pages al hacer push a `main`.
+
+Para activarlo por primera vez, en **Settings > Pages** selecciona **GitHub Actions** como origen. La URL pública queda en:
+
+- `https://reilennux.github.io/ScreenLoop/privacidad.html`
+- `https://reilennux.github.io/ScreenLoop/`
+
+Esa URL es la que enlaza el botón **Política de privacidad** de las secciones Acerca de de ambas apps y la que se indica en Google Play Console.
+
 ## Preparación del repositorio en GitHub
 
 Configuración recomendada antes de distribuir el proyecto:
