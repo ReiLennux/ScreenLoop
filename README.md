@@ -187,6 +187,7 @@ Secretos opcionales para firmar releases:
 - [Despliegue, firma y publicación](docs/despliegue.md)
 - [Arquitectura, protocolo y almacenamiento](docs/arquitectura.md)
 - [Especificación de la API REST](docs/api.md)
+- [Pruebas y verificación](docs/pruebas.md)
 - [Solución de problemas de red](docs/solucion-problemas-red.md)
 - [Guía de contribución](CONTRIBUTING.md)
 - [Política de seguridad](SECURITY.md)
