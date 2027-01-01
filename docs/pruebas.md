@@ -1,4 +1,4 @@
-# 🧪 Pruebas de ScreenLoop
+# Pruebas de ScreenLoop
 
 <div align="center">
 
@@ -10,7 +10,7 @@
 
 ScreenLoop incluye pruebas unitarias JVM en los tres módulos (`shared`, `player-tv` y `controller-android`). Las pruebas se ejecutan con Gradle y no necesitan dispositivos ni conexión a internet.
 
-## ▶️ Ejecución
+## ▶ Ejecución
 
 ```bash
 # Todos los módulos
@@ -27,7 +27,7 @@ gradle :player-tv:test --tests "org.screenloop.player.data.PlaylistAndStorageTes
 
 Requisitos: JDK 17, Gradle 9.6.0 y Android SDK con `platforms;android-37.2` y `build-tools;36.0.0`.
 
-## 🧩 Cobertura actual
+## Cobertura actual
 
 ### `shared`
 
@@ -51,7 +51,7 @@ Requisitos: JDK 17, Gradle 9.6.0 y Android SDK con `platforms;android-37.2` y `b
 | `ScreenRepositoryTest` | Almacenamiento cifrado de tokens Bearer y migración de archivos en claro |
 | `TvApiClientTest` | Emparejamiento con PIN, reanudación de subida por fragmentos con SHA-256, subida de imágenes laterales y eliminación de imágenes laterales |
 
-## 📱 Pruebas que requieren dispositivo o emulador
+## Pruebas que requieren dispositivo o emulador
 
 La suite unitaria no cubre:
 
@@ -70,11 +70,11 @@ adb install -r controller-android/build/outputs/apk/debug/controller-android-deb
 
 Sigue los pasos de [instalacion-android-tv.md](instalacion-android-tv.md) y revisa [solucion-problemas-red.md](solucion-problemas-red.md) si el descubrimiento falla.
 
-## 🔄 CI
+## CI
 
 El workflow `.github/workflows/build.yml` ejecuta `gradle test` junto con la compilación de ambos APK en push a `main` y `develop`, tags `v*`, Pull Requests y ejecuciones manuales. Los PR del mismo repositorio publican una pre-release temporal con los APK de prueba.
 
-## 📝 Criterios para nuevas pruebas
+## Criterios para nuevas pruebas
 
 - Añade pruebas para lógica de protocolo, almacenamiento, playlist, cifrado, cliente HTTP y validaciones.
 - Mantén las pruebas sin dependencias de red, reloj real ni servicios externos.
